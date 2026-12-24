@@ -1,0 +1,28 @@
+# Optimizations
+
+# Reduce unnecessary rendering
+cursor-style-blink = false
+custom-shader-animation = false
+
+# Reduce memory consumption
+scrollback-limit-bytes = 10000000
+scrollback-compression = true
+image-storage-limit = 32000000
+
+# Linux optimizations
+gtk-single-instance = true
+
+# vim-style navigation between splits
+keybind = alt+h=goto_split:left
+keybind = alt+j=goto_split:down
+keybind = alt+k=goto_split:up
+keybind = alt+l=goto_split:right
+
+# Resize splits
+keybind = alt+shift+h=resize_split:left,50
+keybind = alt+shift+j=resize_split:down,50
+keybind = alt+shift+k=resize_split:up,50
+keybind = alt+shift+l=resize_split:right,50
+
+# Equalize all splits
+keybind = alt+equal=equalize_splits

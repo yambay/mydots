@@ -1,6 +1,6 @@
 # mydots
 
-Personal dotfiles for zsh, vim and GitHub Copilot CLI. Works on macOS and Ubuntu.
+Personal dotfiles for zsh, vim, Ghostty and GitHub Copilot CLI. Works on macOS and Ubuntu.
 
 ## Requirements
 
@@ -30,10 +30,13 @@ chsh -s "$(command -v zsh)"   # Ubuntu starts bash by default; log out and in af
 
 The script symlinks `~/.vimrc`, `~/.zshenv`, `~/.zshrc`, `~/.copilot/copilot-instructions.md` and `~/.copilot/settings.json` (or the same files in `$COPILOT_HOME`) to this repository. Existing files, and symlinks pointing elsewhere, are backed up as `*.bak.<timestamp>`. Running it again is safe. It prints a hint if your login shell is not zsh.
 
+The installer links `~/.config/ghostty` (or `$XDG_CONFIG_HOME/ghostty`) to the entire `ghostty/` directory in this repository. It backs up an existing directory alongside the link. On macOS, settings in `~/Library/Application Support/com.mitchellh.ghostty/` can override the [shared configuration](https://ghostty.org/docs/config#file-location).
+
 ## Structure
 
 | File | Purpose |
 |------|---------|
+| `ghostty/config.ghostty` | Ghostty terminal settings and split keybindings |
 | `.vimrc` | Vim configuration |
 | `zsh/.zshenv` | XDG base directory variables (all shells) |
 | `zsh/.zshrc` | Entry point, environment, history |

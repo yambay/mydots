@@ -24,6 +24,10 @@ link "$DOTS_DIR/.vimrc" "$HOME/.vimrc"
 link "$DOTS_DIR/zsh/.zshenv" "$HOME/.zshenv"
 link "$DOTS_DIR/zsh/.zshrc" "$HOME/.zshrc"
 
+CONFIG_HOME="${XDG_CONFIG_HOME:-$HOME/.config}"
+mkdir -p "$CONFIG_HOME"
+link "$DOTS_DIR/ghostty" "$CONFIG_HOME/ghostty"
+
 COPILOT_DIR="${COPILOT_HOME:-$HOME/.copilot}"
 mkdir -p "$COPILOT_DIR"
 link "$DOTS_DIR/copilot/copilot-instructions.md" "$COPILOT_DIR/copilot-instructions.md"
