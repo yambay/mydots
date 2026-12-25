@@ -26,6 +26,7 @@ completion_shell() {
         case $1 in
             start) [[ -s $ZCOMPDUMP ]] ;;
             check-ng) [[ $ng_loaded == yes ]] ;;
+            check-personal) [[ $_comps[personalctl] == _kubectl ]] ;;
             check-shared) [[ $_comps[sharedkind] == _kind && $_comps[sharedcolima] == _colima ]] ;;
             migrate) [[ -s $GENERATED_COMPLETIONS_DIR/_crc && ! -e $COMPLETIONS_DIR/_crc ]] ;;
             refresh) update-completions ;;
@@ -36,8 +37,10 @@ completion_shell() {
 
 print '#compdef kind' > "$old/_kind"
 chmod 444 "$old/_kind"
-print '#compdef kubectl' > "$old/_kubectl"
+print '#compdef personalctl' > "$old/_kubectl"
 print '#compdef newer' > "$cache/_kubectl"
+print '#compdef podman' > "$old/_podman"
+cp "$old/_podman" "$cache/_podman"
 : > "$cache/_kind"
 : > "$cache/.failed-_kind"
 : > "$old/_rustup"
@@ -50,7 +53,9 @@ ng_loaded=yes
 NG
 completion_shell check-ng
 [[ $(<"$cache/_kind") == '#compdef kind' && ! -e $cache/.failed-_kind ]]
-[[ $(<"$cache/_kubectl") == '#compdef newer' && ! -e $old/_kubectl ]]
+completion_shell check-personal
+[[ $(<"$cache/_kubectl") == '#compdef newer' && $(<"$old/_kubectl") == '#compdef personalctl' ]]
+[[ $(<"$cache/_podman") == '#compdef podman' && ! -e $old/_podman ]]
 [[ ! -e $old/_rustup && ! -e $cache/_rustup && ! -e $old/_kind ]]
 [[ -L $old/_oc && -s $old/_personal && ! -e $old/_ng ]]
 echo "OK   Read-only migration, cache conflicts, empty files, symlinks and Angular"
@@ -178,6 +183,23 @@ echo "OK   Atomic refresh, failure status and other tools"
     [[ $(<"$cache/_kind") == '#compdef cachedkind' && ! -e $cache/_colima ]]
 )
 echo "OK   Symlinked completion directory stays intact and takes priority over the cache"
+
+(
+    export XDG_CONFIG_HOME="$HOME/parent link" XDG_CACHE_HOME="$HOME/parent cache"
+    shared="$HOME/shared zsh/completions"
+    mkdir -p "$shared" "$XDG_CONFIG_HOME"
+    ln -s "${shared:h}" "$XDG_CONFIG_HOME/zsh"
+    print '#compdef sharedkind' > "$shared/_kind"
+    print '#compdef sharedcolima' > "$shared/_colima"
+    completion_shell check-shared
+    completion_shell refresh
+    [[ -s $shared/_kind && -s $shared/_colima ]]
+    [[ ! -e $XDG_CACHE_HOME/zsh/completions/_kind ]]
+    rm "$shared/_kind" "$shared/_colima"
+    completion_shell start
+    [[ -d $shared ]]
+)
+echo "OK   Migration preserves files and empty directories under a symlinked parent"
 
 print '#compdef kind' > "$HOME/package/_kind"
 completion_shell refresh

@@ -3,14 +3,14 @@
 COMPLETIONS_DIR="${XDG_CONFIG_HOME:-$HOME/.config}/zsh/completions"
 GENERATED_COMPLETIONS_DIR="${XDG_CACHE_HOME:-$HOME/.cache}/zsh/completions"
 ZCOMPDUMP="${XDG_CACHE_HOME:-$HOME/.cache}/.zcompdump"
-# Keep unrelated files and failed migrations available ahead of the cache.
+# Personal files and failed migrations take precedence over the cache.
 fpath=($fpath "$GENERATED_COMPLETIONS_DIR")
 if [[ -d $COMPLETIONS_DIR ]]; then fpath=("$COMPLETIONS_DIR" $fpath); fi
 
 _migrate_completion() {
     local old="$COMPLETIONS_DIR/$1" new="$GENERATED_COMPLETIONS_DIR/$1" fd tmp
-    # A symlinked directory stays on fpath but its contents belong to its target.
-    [[ ! -L $COMPLETIONS_DIR && -f $old && ! -L $old ]] || return 0
+    # Resolving the whole path also catches links such as ~/.config/zsh.
+    [[ -f $old && $old:a == "$old:A" ]] || return 0
 
     # Keep a stable lock in the cache. The source may be read-only or disappear.
     local lock="$GENERATED_COMPLETIONS_DIR/.migrate.lock"
@@ -26,7 +26,7 @@ _migrate_completion() {
     fi
     {
         # Recheck both the directory and the file after waiting for the lock.
-        [[ ! -L $COMPLETIONS_DIR && -f $old && ! -L $old ]] || return 0
+        [[ -f $old && $old:a == "$old:A" ]] || return 0
         if [[ -L $new || ( -e $new && ! -f $new ) ]]; then
             print -u2 -- "Cannot migrate $old to $new: expected a regular file"
             return 1
@@ -35,6 +35,10 @@ _migrate_completion() {
             # Stage in the cache so the final rename stays on one filesystem.
             tmp=$(mktemp "$GENERATED_COMPLETIONS_DIR/.$1.$$.XXXXXXXX") || return 1
             cp "$old" "$tmp" && [[ -s $tmp ]] && mv -f "$tmp" "$new" || return 1
+        fi
+        # A matching name alone does not identify a generated completion.
+        if [[ -s $new ]]; then
+            cmp -s "$old" "$new" || return 0
         fi
         rm -f "$old" || return 1
         _completions_generated=1
@@ -105,7 +109,7 @@ _gen_all_completions() {
     _gen_completion podman  _podman  completion zsh          || failed=1
     _gen_completion ng      _ng      completion script       || failed=1
     _gen_completion colima  _colima  completion zsh          || failed=1
-    if [[ -d $COMPLETIONS_DIR && ! -L $COMPLETIONS_DIR ]]; then
+    if [[ -d $COMPLETIONS_DIR && $COMPLETIONS_DIR:a == "$COMPLETIONS_DIR:A" ]]; then
         rmdir "$COMPLETIONS_DIR" 2>/dev/null || true
     fi
     if [[ ! -d $COMPLETIONS_DIR ]]; then fpath=(${fpath:#$COMPLETIONS_DIR}); fi
