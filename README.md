@@ -24,13 +24,18 @@ sudo apt install zsh vim git zsh-autosuggestions
 
 ```sh
 git clone git@github.com:yambay/mydots.git ~/mydots
+~/mydots/install.sh --dry-run  # optional preview, makes no changes
 ~/mydots/install.sh
 chsh -s "$(command -v zsh)"   # Ubuntu starts bash by default; log out and in afterwards
 ```
 
-The script symlinks `~/.vimrc`, `~/.zshenv`, `~/.zshrc` and `~/.copilot/copilot-instructions.md` (or the same file in `$COPILOT_HOME`) to this repository. `copilot/settings.json` is only a starting point: it is copied to `~/.copilot/settings.json` if that file does not exist yet, so settings written by Copilot CLI (e.g. allowed URLs) stay local and out of Git. An existing symlink to it from an older install is replaced by a copy. Existing files, and symlinks pointing elsewhere, are backed up as `*.bak.<timestamp>`. Running it again is safe. It prints a hint if your login shell is not zsh.
+The installer checks that all required source files are readable before changing anything. It links `~/.vimrc`, `~/.zshenv`, `~/.zshrc` and `~/.copilot/copilot-instructions.md` (or the same file in `$COPILOT_HOME`) to this repository. Running it again leaves correct links in place.
 
-The installer links `~/.config/ghostty` (or `$XDG_CONFIG_HOME/ghostty`) to the entire `ghostty/` directory in this repository. It backs up an existing directory alongside the link. On macOS, settings in `~/Library/Application Support/com.mitchellh.ghostty/` can override the [shared configuration](https://ghostty.org/docs/config#file-location).
+Before replacing a file, directory or symlink, the installer moves it into a unique backup directory beside the destination, for example `~/.zshrc.bak.A1b2C3d4/.zshrc`. It prints the backup path. If linking fails, it restores that item. If another process has occupied the destination, the backup is kept for manual recovery. Earlier successful steps remain in place.
+
+Copilot CLI settings stay local. The installer copies `copilot/settings.json` to `$COPILOT_HOME/settings.json` (default `~/.copilot/settings.json`) only if the destination is missing or is an old symlink to the template. The old link stays in place until the copy is ready.
+
+The installer links `~/.config/ghostty` (or `$XDG_CONFIG_HOME/ghostty`) to the entire `ghostty/` directory in this repository. On macOS, settings in `~/Library/Application Support/com.mitchellh.ghostty/` can override the [shared configuration](https://ghostty.org/docs/config#file-location).
 
 ## Structure
 
