@@ -1,3 +1,22 @@
 {
-  "includeCoAuthoredBy": false
+  "includeCoAuthoredBy": false,
+  "allowedUrls": [
+    "https://api.frankfurter.dev"
+  ],
+  "theme": "github",
+  "footer": {
+    "showBranch": false,
+    "showPullRequest": false,
+    "showQuota": true,
+    "showAiUsed": true,
+    "showAgent": true,
+    "showSandbox": true,
+    "showYolo": false,
+    "showCiStatus": false,
+    "showSchedules": true,
+    "showCustom": true,
+    "showCodeChanges": false,
+    "showModelEffort": true,
+    "showDirectory": true
+  }
 }
