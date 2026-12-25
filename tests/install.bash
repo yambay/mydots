@@ -109,6 +109,25 @@ echo local > "$settings"
 [[ $(<"$settings") == local ]]
 echo "OK   Copilot copy failure, legacy link conversion and local edits"
 
+rm "$settings" "$local_rc"
+ln -s "../../repo copy/copilot/settings.json" "$settings"
+ln -s "$PWD/repo-link/zsh/.zshrc.local.example" "$local_rc"
+"$installer" --dry-run > preview
+grep -Fq "Would copy: $template -> $settings" preview
+grep -Fq "Would copy: $local_template -> $local_rc" preview
+[[ -L "$settings" && -L "$local_rc" ]]
+"$installer" >log
+[[ ! -L "$settings" && ! -L "$local_rc" ]]
+cmp "$settings" "$template"
+cmp "$local_rc" "$local_template"
+rm "$settings" "$local_rc"
+echo personal > "$HOME/custom.zsh"
+ln -s custom.zsh "$local_rc"
+ln -s missing "$settings"
+"$installer" >log
+[[ $(readlink "$local_rc") == custom.zsh && $(readlink "$settings") == missing ]]
+echo "OK   Relative and indirect template links converted, unrelated links preserved"
+
 [[ $(readlink "$HOME/.vimrc") == "$REPO/.vimrc" ]]
 for file in .zshenv .zshrc; do
     [[ $(readlink "$HOME/$file") == "$REPO/zsh/$file" ]]

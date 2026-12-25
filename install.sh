@@ -101,7 +101,8 @@ link() (
 # A symlink into this repository from an older install is replaced by a copy.
 copy_once() (
     local src="$1" dest="$2" tmp
-    if [[ ( -e "$dest" || -L "$dest" ) && "$(readlink "$dest" 2>/dev/null)" != "$src" ]]; then
+    # Compare targets by identity, including relative links and checkout aliases.
+    if [[ ( -e "$dest" || -L "$dest" ) && ! ( -L "$dest" && "$dest" -ef "$src" ) ]]; then
         echo "Exists, not overwritten: $dest"
         return
     fi
