@@ -12,15 +12,37 @@ if (( $# )); then
     exit 2
 fi
 
-DOTS_DIR="$(CDPATH='' cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+DOTS_DIR="$(CDPATH='' cd -P "$(dirname "${BASH_SOURCE[0]}")" && pwd -P)"
+CONFIG_HOME="${XDG_CONFIG_HOME:-$HOME/.config}"
+COPILOT_DIR="${COPILOT_HOME:-$HOME/.copilot}"
 
 # Check the entire manifest, including files sourced by .zshrc, before any writes.
-for file in .vimrc zsh/.zshenv zsh/.zshrc zsh/{aliases,completion,vcs_info}.zsh \
-            ghostty/config.ghostty copilot/{copilot-instructions.md,settings.json}; do
-    if [[ ! -f "$DOTS_DIR/$file" || ! -r "$DOTS_DIR/$file" ]]; then
-        echo "Missing or unreadable source: $DOTS_DIR/$file" >&2
+sources=(
+    "$DOTS_DIR/.vimrc"
+    "$DOTS_DIR"/zsh/{.zshenv,.zshrc,aliases.zsh,completion.zsh,vcs_info.zsh}
+    "$DOTS_DIR/ghostty/config.ghostty"
+    "$DOTS_DIR"/copilot/{copilot-instructions.md,settings.json}
+)
+for src in "${sources[@]}"; do
+    if [[ ! -f "$src" || ! -r "$src" ]]; then
+        echo "Missing or unreadable source: $src" >&2
         exit 1
     fi
+done
+
+# Resolve parent symlinks, but keep the final entry intact: a correctly
+# installed symlink points at a source and is safe to leave in place.
+for dest in "$HOME"/{.vimrc,.zshenv,.zshrc} "$CONFIG_HOME/ghostty" \
+            "$COPILOT_DIR"/{copilot-instructions.md,settings.json}; do
+    [[ -e "$dest" || -L "$dest" ]] || continue
+    parent=$(CDPATH='' cd -P "$(dirname "$dest")" && pwd -P)
+    entry="$parent/${dest##*/}"
+    for src in "${sources[@]}"; do
+        if [[ "$src" == "$entry" || "$src" == "$entry/"* || ( ! -L "$dest" && "$dest" -ef "$src" ) ]]; then
+            echo "Destination $dest overlaps source $src" >&2
+            exit 1
+        fi
+    done
 done
 
 ensure_dir() {
@@ -99,11 +121,9 @@ link "$DOTS_DIR/.vimrc" "$HOME/.vimrc"
 link "$DOTS_DIR/zsh/.zshenv" "$HOME/.zshenv"
 link "$DOTS_DIR/zsh/.zshrc" "$HOME/.zshrc"
 
-CONFIG_HOME="${XDG_CONFIG_HOME:-$HOME/.config}"
 ensure_dir "$CONFIG_HOME"
 link "$DOTS_DIR/ghostty" "$CONFIG_HOME/ghostty"
 
-COPILOT_DIR="${COPILOT_HOME:-$HOME/.copilot}"
 ensure_dir "$COPILOT_DIR"
 link "$DOTS_DIR/copilot/copilot-instructions.md" "$COPILOT_DIR/copilot-instructions.md"
 copy_once "$DOTS_DIR/copilot/settings.json" "$COPILOT_DIR/settings.json"

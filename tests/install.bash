@@ -24,6 +24,31 @@ grep -q 'settings.json' log
 mv saved "$template"
 echo "OK   Dry run, invalid arguments and preflight before any changes"
 
+# Reject overlaps before the first backup, even when a parent is a symlink.
+expect_overlap() {
+    if "$installer" "$@" >log 2>&1; then
+        echo "Installer accepted overlapping paths" >&2
+        exit 1
+    fi
+    grep -q 'overlaps' log
+}
+ln -s "$REPO" repo-link
+XDG_CONFIG_HOME="$REPO" expect_overlap --dry-run
+XDG_CONFIG_HOME="$PWD/repo-link" expect_overlap
+COPILOT_HOME="$REPO/copilot" expect_overlap
+HOME="$REPO" expect_overlap
+[[ -f "$REPO/ghostty/config.ghostty" && ! -L "$REPO/ghostty" ]]
+[[ ! -L "$HOME/.vimrc" && $(<"$HOME/.vimrc") == original && ! -e "$HOME/.zshenv" ]]
+[[ ! -e "$XDG_CONFIG_HOME" && ! -e "$COPILOT_HOME" ]]
+! compgen -G "$REPO/ghostty.bak.*" >/dev/null || exit 1
+
+# Backing up ghostty would also move a checkout nested inside it.
+mkdir -p nested/ghostty
+cp -R "$REPO" nested/ghostty/repo
+installer=nested/ghostty/repo/install.sh XDG_CONFIG_HOME="$PWD/nested" expect_overlap
+[[ -f nested/ghostty/repo/install.sh && ! -L "$HOME/.vimrc" ]]
+echo "OK   Source collisions and destinations containing the checkout"
+
 # Fail after the old file has been backed up.
 mkdir faults
 printf '#!/bin/sh\nexit 19\n' > faults/ln
