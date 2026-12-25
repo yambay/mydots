@@ -72,7 +72,9 @@ Startup is silent. If a generator fails or produces empty output, zsh keeps the 
 
 On startup, zsh moves the regular files `_kubectl`, `_rustup`, `_cargo`, `_kind`, `_crc`, `_oc`, `_podman`, `_ng` and `_colima` from `$XDG_CONFIG_HOME/zsh/completions` (default `~/.config/zsh/completions`) into the cache, even if the tools are no longer installed.
 
-A nonempty cached file wins over an older copy. Empty old files are discarded. If copying fails, the original stays available for the next attempt. Symlinks and unrelated files are left in place. The old directory is removed only when empty.
+If the old completions directory is a symlink, zsh skips migration and keeps using its contents ahead of the cache.
+
+For a regular directory, a nonempty cached file wins over an older copy. Empty old files are discarded. If copying fails, the original stays available for the next attempt. Symlinks and unrelated files are left in place. The old directory is removed only when empty.
 
 ## Platform notes
 

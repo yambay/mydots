@@ -26,6 +26,7 @@ completion_shell() {
         case $1 in
             start) [[ -s $ZCOMPDUMP ]] ;;
             check-ng) [[ $ng_loaded == yes ]] ;;
+            check-shared) [[ $_comps[sharedkind] == _kind && $_comps[sharedcolima] == _colima ]] ;;
             migrate) [[ -s $GENERATED_COMPLETIONS_DIR/_crc && ! -e $COMPLETIONS_DIR/_crc ]] ;;
             refresh) update-completions ;;
             *) exit 2 ;;
@@ -126,7 +127,28 @@ for MODE in fail empty; do
     leftovers=("$cache"/._kind.*(N))
     (( $#leftovers == 0 ))
 done
+echo "OK   Atomic refresh, failure status and other tools"
+
+# A linked directory can belong to a package manager. Test both a cache
+# conflict and a missing cache entry with the corresponding CLIs installed.
+(
+    export XDG_CONFIG_HOME="$HOME/linked config" XDG_CACHE_HOME="$HOME/linked cache"
+    shared="$HOME/shared completions"
+    cache="$XDG_CACHE_HOME/zsh/completions"
+    mkdir -p "$shared" "$XDG_CONFIG_HOME/zsh" "$cache"
+    ln -s "$shared" "$XDG_CONFIG_HOME/zsh/completions"
+    print '#compdef sharedkind' > "$shared/_kind"
+    print '#compdef sharedcolima' > "$shared/_colima"
+    print '#compdef cachedkind' > "$cache/_kind"
+    completion_shell check-shared
+    completion_shell refresh
+    [[ -L $XDG_CONFIG_HOME/zsh/completions ]]
+    [[ $(<"$shared/_kind") == '#compdef sharedkind' && $(<"$shared/_colima") == '#compdef sharedcolima' ]]
+    [[ $(<"$cache/_kind") == '#compdef cachedkind' && ! -e $cache/_colima ]]
+)
+echo "OK   Symlinked completion directory stays intact and takes priority over the cache"
+
 print '#compdef kind' > "$HOME/package/_kind"
 completion_shell refresh
 [[ $(<"$cache/_kind") == *'# good' ]]
-echo "OK   Atomic refresh, failure status, other tools and package priority"
+echo "OK   Package priority"

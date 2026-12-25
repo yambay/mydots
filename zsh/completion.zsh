@@ -9,7 +9,8 @@ if [[ -d $COMPLETIONS_DIR ]]; then fpath=("$COMPLETIONS_DIR" $fpath); fi
 
 _migrate_completion() {
     local old="$COMPLETIONS_DIR/$1" new="$GENERATED_COMPLETIONS_DIR/$1" fd tmp
-    [[ -f $old && ! -L $old ]] || return 0
+    # A symlinked directory stays on fpath but its contents belong to its target.
+    [[ ! -L $COMPLETIONS_DIR && -f $old && ! -L $old ]] || return 0
 
     # Keep a stable lock in the cache. The source may be read-only or disappear.
     local lock="$GENERATED_COMPLETIONS_DIR/.migrate.lock"
@@ -24,8 +25,8 @@ _migrate_completion() {
         return 1
     fi
     {
-        # Another shell may have migrated this file while we waited.
-        [[ -f $old && ! -L $old ]] || return 0
+        # Recheck both the directory and the file after waiting for the lock.
+        [[ ! -L $COMPLETIONS_DIR && -f $old && ! -L $old ]] || return 0
         if [[ -L $new || ( -e $new && ! -f $new ) ]]; then
             print -u2 -- "Cannot migrate $old to $new: expected a regular file"
             return 1
