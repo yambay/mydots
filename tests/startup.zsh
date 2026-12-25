@@ -34,6 +34,22 @@ source "$HOME/.zshrc" || exit 1
 [[ $EDITOR == test-editor && $#fpath == ${#${(u)fpath}} ]]
 echo "OK   Symlink resolution, editor fallback, history, aliases and local overrides"
 
+(
+    export XDG_STATE_HOME="$HOME/other state"
+    old="$HOME/.cache/.zsh_history"
+    print 'echo linked' > "$HOME/.cache/prior"
+    ln -s prior "$old"
+    source "$HOME/.zshrc" || exit 1
+    [[ $(readlink "$old") == prior && $(<"$old") == 'echo linked' ]]
+    [[ ! -e $HISTFILE && ! -L $HISTFILE ]]
+    rm "$old"
+    print 'echo retained' > "$old"
+    ln -s missing "$HISTFILE"
+    source "$HOME/.zshrc" || exit 1
+    [[ $(readlink "$HISTFILE") == missing && $(<"$old") == 'echo retained' ]]
+)
+echo "OK   History migration preserves relative source links and dangling destination links"
+
 source "$ZSH_SETTINGS/modules/colima.zsh"
 [[ -z $DOCKER_HOST && -z $TESTCONTAINERS_DOCKER_SOCKET_OVERRIDE ]]
 JAVA_VERSION=17

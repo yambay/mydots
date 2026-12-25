@@ -105,6 +105,10 @@ If the old completions directory or any of its parents is a symlink, zsh skips m
 
 When a nonempty cached file exists, zsh removes the old file only if the two are byte-for-byte identical. Different files stay in place and the personal completion takes precedence. If the cache is empty, zsh migrates nonempty files and discards empty ones. Failed copies, symlinks and unrelated files stay in place. The old directory is removed only when empty.
 
+## Shell history
+
+Zsh stores history in `$XDG_STATE_HOME/zsh/history` (default `~/.local/state/zsh/history`). It moves the old `~/.cache/.zsh_history` only when it is a regular file and the destination is missing. Symlinks at either end, including dangling links, prevent migration.
+
 ## Platform notes
 
 - Wherever Homebrew is installed (macOS, Linuxbrew): `brew shellenv`, Homebrew aliases (`b`, `bud`, `bug`, `bo`) and completion paths.

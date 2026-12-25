@@ -46,9 +46,10 @@ HISTSIZE=10000
 SAVEHIST=10000
 HISTFILE="${XDG_STATE_HOME:-$HOME/.local/state}/zsh/history"
 mkdir -p "${HISTFILE:h}"
-# One-time migration from the old location
-if [[ ! -e $HISTFILE && -f ~/.cache/.zsh_history ]]; then
-    mv ~/.cache/.zsh_history "$HISTFILE"
+# Preserve links at both ends. Moving a relative link changes its target.
+if [[ ! -e $HISTFILE && ! -L $HISTFILE &&
+      -f ~/.cache/.zsh_history && ! -L ~/.cache/.zsh_history ]]; then
+    mv -n ~/.cache/.zsh_history "$HISTFILE"
 fi
 setopt sharehistory           # implies incremental append, shared between sessions
 setopt extended_history       # store timestamps and durations
