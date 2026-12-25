@@ -28,7 +28,7 @@ git clone git@github.com:yambay/mydots.git ~/mydots
 chsh -s "$(command -v zsh)"   # Ubuntu starts bash by default; log out and in afterwards
 ```
 
-The script symlinks `~/.vimrc`, `~/.zshenv`, `~/.zshrc`, `~/.copilot/copilot-instructions.md` and `~/.copilot/settings.json` (or the same files in `$COPILOT_HOME`) to this repository. Existing files, and symlinks pointing elsewhere, are backed up as `*.bak.<timestamp>`. Running it again is safe. It prints a hint if your login shell is not zsh.
+The script symlinks `~/.vimrc`, `~/.zshenv`, `~/.zshrc` and `~/.copilot/copilot-instructions.md` (or the same file in `$COPILOT_HOME`) to this repository. `copilot/settings.json` is only a starting point: it is copied to `~/.copilot/settings.json` if that file does not exist yet, so settings written by Copilot CLI (e.g. allowed URLs) stay local and out of Git. An existing symlink to it from an older install is replaced by a copy. Existing files, and symlinks pointing elsewhere, are backed up as `*.bak.<timestamp>`. Running it again is safe. It prints a hint if your login shell is not zsh.
 
 The installer links `~/.config/ghostty` (or `$XDG_CONFIG_HOME/ghostty`) to the entire `ghostty/` directory in this repository. It backs up an existing directory alongside the link. On macOS, settings in `~/Library/Application Support/com.mitchellh.ghostty/` can override the [shared configuration](https://ghostty.org/docs/config#file-location).
 
@@ -44,7 +44,7 @@ The installer links `~/.config/ghostty` (or `$XDG_CONFIG_HOME/ghostty`) to the e
 | `zsh/completion.zsh` | Completion settings and generated completions |
 | `zsh/vcs_info.zsh` | Prompt with Git status (`*` modified, `+` staged, `?` untracked; `vcs-status-toggle` switches the checks off in large repos) |
 | `copilot/copilot-instructions.md` | Personal custom instructions for GitHub Copilot CLI (all repositories) |
-| `copilot/settings.json` | User settings for GitHub Copilot CLI |
+| `copilot/settings.json` | Initial user settings for GitHub Copilot CLI (copied, not linked) |
 
 ## Local settings
 
