@@ -31,16 +31,53 @@ for src in "${sources[@]}"; do
     fi
 done
 
-# Resolve parent symlinks, but keep the final entry intact: a correctly
-# installed symlink points at a source and is safe to leave in place.
-for dest in "$HOME"/{.vimrc,.zshenv,.zshrc,.zshrc.local} "$CONFIG_HOME/ghostty" \
-            "$COPILOT_DIR"/{copilot-instructions.md,settings.json}; do
-    [[ -e "$dest" || -L "$dest" ]] || continue
-    parent=$(CDPATH='' cd -P "$(dirname "$dest")" && pwd -P)
-    entry="$parent/${dest##*/}"
+# Resolve existing symlinks without requiring every directory to exist.
+# Record the paths traversed before following links too: the installer
+# might replace one of those links before it reaches a later destination.
+parents=()
+resolve_parent() {
+    local rest="$1/" part
+    if [[ $rest == /* ]]; then resolved=/; else resolved=$(pwd -P); fi
+    while [[ -n $rest ]]; do
+        part=${rest%%/*}
+        rest=${rest#*/}
+        case "$part" in
+            ''|.) continue ;;
+            ..) resolved=${resolved%/*}; resolved=${resolved:-/}; continue ;;
+        esac
+        resolved="${resolved%/}/$part"
+        parents+=("$resolved")
+        if [[ -L "$resolved" ]]; then
+            resolved=$(CDPATH='' cd -P "$resolved" && pwd -P)
+        fi
+    done
+    parents+=("$resolved")
+}
+
+resolve_parent "$HOME"
+home_dir=${resolved%/}
+resolve_parent "$CONFIG_HOME"
+config_dir=${resolved%/}
+resolve_parent "$COPILOT_DIR"
+copilot_dir=${resolved%/}
+
+# Keep the final entries intact: an installed link may point at its source.
+for entry in "$home_dir"/{.vimrc,.zshenv,.zshrc,.zshrc.local} "$config_dir/ghostty" \
+             "$copilot_dir"/{copilot-instructions.md,settings.json}; do
+    for parent in "${parents[@]}"; do
+        if [[ "$parent" == "$entry" || "$parent" == "$entry/"* ]]; then
+            echo "Destination $entry overlaps installation directory $parent" >&2
+            exit 1
+        fi
+    done
+    # An alias of an already installed Ghostty link resolves into the checkout.
+    if [[ "$entry" == "$DOTS_DIR/ghostty/"* ]]; then
+        echo "Destination $entry overlaps source $DOTS_DIR/ghostty" >&2
+        exit 1
+    fi
     for src in "${sources[@]}"; do
-        if [[ "$src" == "$entry" || "$src" == "$entry/"* || ( ! -L "$dest" && "$dest" -ef "$src" ) ]]; then
-            echo "Destination $dest overlaps source $src" >&2
+        if [[ "$src" == "$entry" || "$src" == "$entry/"* || ( ! -L "$entry" && "$entry" -ef "$src" ) ]]; then
+            echo "Destination $entry overlaps source $src" >&2
             exit 1
         fi
     done

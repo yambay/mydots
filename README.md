@@ -30,7 +30,7 @@ git clone git@github.com:yambay/mydots.git ~/mydots
 chsh -s "$(command -v zsh)"   # Ubuntu starts bash by default; log out and in afterwards
 ```
 
-The installer (including `--dry-run`) stops before making changes if a source is missing or unreadable, or if a destination matches or contains a source.
+The installer (including `--dry-run`) stops before making changes if a source is missing or unreadable, if a destination matches or contains a source, or if one installation target would contain another. For example, keep `COPILOT_HOME` outside `$XDG_CONFIG_HOME/ghostty`, which becomes a link into this repository.
 
 The installer links `~/.vimrc`, `~/.zshenv`, `~/.zshrc` and `~/.copilot/copilot-instructions.md` (or the same file in `$COPILOT_HOME`) to this repository. Running it again leaves correct links in place.
 

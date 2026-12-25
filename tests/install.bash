@@ -65,6 +65,26 @@ installer=nested/ghostty/repo/install.sh XDG_CONFIG_HOME="$PWD/nested" expect_ov
 [[ -f nested/ghostty/repo/install.sh && ! -L "$HOME/.vimrc" ]]
 echo "OK   Source collisions and destinations containing the checkout"
 
+# No installation step may replace a directory needed by another step.
+COPILOT_HOME="$XDG_CONFIG_HOME/ghostty" expect_overlap --dry-run
+COPILOT_HOME="$XDG_CONFIG_HOME/ghostty/subdir" expect_overlap
+XDG_CONFIG_HOME="$COPILOT_HOME/settings.json" expect_overlap
+COPILOT_HOME="$HOME/.zshrc.local" expect_overlap
+ln -s "$HOME" home-link
+COPILOT_HOME="$PWD/home-link/./config path/ghostty" expect_overlap
+[[ ! -e "$XDG_CONFIG_HOME" && ! -e "$COPILOT_HOME" ]]
+mkdir -p "$XDG_CONFIG_HOME" elsewhere
+ln -s "$PWD/elsewhere" "$XDG_CONFIG_HOME/ghostty"
+COPILOT_HOME="$XDG_CONFIG_HOME/ghostty" expect_overlap
+[[ $(readlink "$XDG_CONFIG_HOME/ghostty") == "$PWD/elsewhere" ]]
+rm "$XDG_CONFIG_HOME/ghostty"
+ln -s "$REPO/ghostty" "$XDG_CONFIG_HOME/ghostty"
+ln -s "$XDG_CONFIG_HOME/ghostty" ghostty-link
+COPILOT_HOME="$PWD/ghostty-link" expect_overlap
+[[ ! -e "$REPO/ghostty/settings.json" && ! -L "$HOME/.vimrc" ]]
+rm "$XDG_CONFIG_HOME/ghostty"
+echo "OK   Overlapping destinations rejected before writes, including indirect paths"
+
 # Fail after the old file has been backed up.
 mkdir faults
 printf '#!/bin/sh\nexit 19\n' > faults/ln
