@@ -6,7 +6,8 @@ Personal dotfiles for zsh, vim, Ghostty and GitHub Copilot CLI. Works on macOS a
 
 - Required: `zsh` and `git` (the prompt and the Git aliases use it).
 - Recommended: the full `vim` (on Ubuntu not just `vim-tiny`).
-  Without `vim`, `EDITOR` falls back to `vi` and the `.vimrc` is skipped.
+  The installer always links `~/.vimrc`. If `vim` is unavailable, Zsh sets `EDITOR` to `vi`.
+  A guard in `.vimrc` lets Vim builds without `+eval` skip the settings.
 - Optional:
   - [Homebrew](https://brew.sh) (macOS or Linuxbrew): detected via `brew`; sets up `PATH`, completions and the `b*` aliases.
   - [zsh-autosuggestions](https://github.com/zsh-users/zsh-autosuggestions)
@@ -77,5 +78,5 @@ A nonempty cached file wins over an older copy. Empty old files are discarded. I
 
 - Wherever Homebrew is installed (macOS, Linuxbrew): `brew shellenv`, Homebrew aliases (`b`, `bud`, `bug`, `bo`), completion paths and the Java path.
 - macOS: BSD `ls` colors and `ps` options.
-- Ubuntu: apt aliases (`aud`, `aug`, `aul`, `aar`, `ai`, `as`), GNU `ls` colors.
-- Java, Colima and IntelliJ settings are only applied if they are installed.
+- Ubuntu: apt aliases (`aud`, `aug`, `aul`, `aar`, `ai`, `asr`), GNU `ls` colors.
+- Zsh configures Java and Colima only when they are installed.

@@ -12,7 +12,7 @@ fi
 alias g='git'
 alias ga='git add .'
 alias gb='git branch'
-alias gc='git commit -m '
+alias gc='git commit -m'
 alias gd='git diff'
 alias gf='git fetch'
 alias gl='git log'
@@ -47,11 +47,6 @@ alias p="podman"
 # Kubernetes commands
 alias k='kubectl'
 
-# IntelliJ IDEA
-if [[ -x /opt/intellij/bin/idea.sh ]]; then
-	alias idea='/opt/intellij/bin/idea.sh > /dev/null 2>&1 &'
-fi
-
 # add Debian/Ubuntu specific aliases
 if command -v apt-get > /dev/null; then
 	# apt commands
@@ -60,5 +55,5 @@ if command -v apt-get > /dev/null; then
 	alias aul='apt list --upgradable'
 	alias aar='sudo apt autoremove'
 	alias ai='sudo apt install'
-	alias as='apt search'
+	alias asr='apt search'
 fi
