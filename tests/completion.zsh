@@ -101,6 +101,7 @@ echo 'generator diagnostic' >&2
 case "$MODE" in
     fail) echo partial; exit 7 ;;
     empty) exit 0 ;;
+    invalid) echo '#compdef kind'; echo 'if true; then' ;;
     *) echo "#compdef kind"; echo "kind_version=$MODE"; echo "# $MODE" ;;
 esac
 SH
@@ -121,6 +122,16 @@ export MODE=good
 completion_shell refresh >log 2>&1
 [[ ! -e $cache/.failed-_kind && $(<"$cache/_kind") == *'# good' ]]
 echo "OK   Quiet startup, skipped retries and manual recovery"
+
+(
+    export MODE=invalid XDG_CACHE_HOME="$HOME/invalid cache"
+    cache="$XDG_CACHE_HOME/zsh/completions"
+    completion_shell start >log 2>&1
+    [[ ! -s log && -f $cache/.failed-_kind && ! -e $cache/_kind ]]
+    MODE=good completion_shell refresh >log 2>&1
+    [[ ! -e $cache/.failed-_kind && -s $cache/_kind ]]
+)
+echo "OK   Syntax errors on first generation are quiet and recoverable"
 
 # Invoke the functions directly so Zsh loads their bodies in this same shell.
 (
@@ -152,7 +163,7 @@ echo "OK   Quiet startup, skipped retries and manual recovery"
 )
 echo "OK   Loaded completions refresh in the current shell, including partial success"
 
-for MODE in fail empty; do
+for MODE in fail empty invalid; do
     if completion_shell refresh >log 2>&1; then
         print -u2 "Unexpected success for $MODE"
         exit 1
