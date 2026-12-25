@@ -1,8 +1,5 @@
 {
   "includeCoAuthoredBy": false,
-  "allowedUrls": [
-    "https://api.frankfurter.dev"
-  ],
   "theme": "github",
   "footer": {
     "showBranch": false,
