@@ -1,0 +1,132 @@
+#!/usr/bin/env zsh
+set -e
+if [[ $HOME != "$PWD/home" || ${REPO:-} != "$PWD/repo copy" ]]; then
+    echo "Use ./tests/run" >&2
+    exit 2
+fi
+trap 'print -u2 "Failed at $0:$LINENO"' ZERR
+export XDG_CONFIG_HOME="$HOME/config dir" XDG_CACHE_HOME="$HOME/cache dir"
+old=$XDG_CONFIG_HOME/zsh/completions
+cache=$XDG_CACHE_HOME/zsh/completions
+mkdir -p "$old" "$cache" "$HOME/package"
+
+# Each call starts a new shell, including the warm-cache path through compinit.
+completion_shell() {
+    zsh -fc '
+        typeset -U fpath
+        fpath=("$HOME/package" $fpath)
+        source "$REPO/zsh/completion.zsh" || exit 1
+        # A concurrent migration may be rebuilding the dump. Check this shell first.
+        if (( ! ${+_comps} )); then
+            print -u2 "Completion initialization failed in $1"
+            autoload -Uz compaudit
+            compaudit >&2
+            exit 1
+        fi
+        case $1 in
+            start) [[ -s $ZCOMPDUMP ]] ;;
+            check-ng) [[ $ng_loaded == yes ]] ;;
+            migrate) [[ -s $GENERATED_COMPLETIONS_DIR/_crc && ! -e $COMPLETIONS_DIR/_crc ]] ;;
+            refresh) update-completions ;;
+            *) exit 2 ;;
+        esac
+    ' test "$1"
+}
+
+print '#compdef kind' > "$old/_kind"
+chmod 444 "$old/_kind"
+print '#compdef kubectl' > "$old/_kubectl"
+print '#compdef newer' > "$cache/_kubectl"
+: > "$cache/_kind"
+: > "$cache/.failed-_kind"
+: > "$old/_rustup"
+print '#compdef personal' > "$old/_personal"
+ln -s _personal "$old/_oc"
+cat > "$old/_ng" <<'NG'
+#compdef ng
+###-begin-ng-completions-###
+ng_loaded=yes
+NG
+completion_shell check-ng
+[[ $(<"$cache/_kind") == '#compdef kind' && ! -e $cache/.failed-_kind ]]
+[[ $(<"$cache/_kubectl") == '#compdef newer' && ! -e $old/_kubectl ]]
+[[ ! -e $old/_rustup && ! -e $cache/_rustup && ! -e $old/_kind ]]
+[[ -L $old/_oc && -s $old/_personal && ! -e $old/_ng ]]
+echo "OK   Read-only migration, cache conflicts, empty files, symlinks and Angular"
+
+# Simulate a partial copy and check the next startup can retry.
+print '#compdef crc' > "$old/_crc"
+mkdir faults
+printf '#!/bin/sh\necho partial > "$2"\nexit 12\n' > faults/cp
+chmod +x faults/cp
+PATH="$PWD/faults:$PATH" completion_shell start
+[[ -s $old/_crc && ! -e $cache/_crc ]]
+
+# Two fresh shells retry the same file. Both must see it, only one should copy it.
+cat > faults/cp <<'SH'
+#!/bin/sh
+echo "$1" >> "$HOME/copies"
+exec "$PWD/bin/cp" "$@"
+SH
+unsetopt bgnice
+PATH="$PWD/faults:$PATH" completion_shell migrate &
+first=$!
+PATH="$PWD/faults:$PATH" completion_shell migrate &
+second=$!
+wait "$first"
+wait "$second"
+[[ $(<"$HOME/copies") == "$old/_crc" && $(<"$cache/_crc") == '#compdef crc' ]]
+echo "OK   Failed migration preserves the original and two retries copy it once"
+
+# The cleanup pass must not remove an active shell's temporary file.
+live="$cache/._kind.$$.12345678"
+stale="$cache/._kind.$first.12345678"
+touch "$live" "$stale"
+completion_shell start
+[[ -f $live && ! -e $stale ]]
+rm "$live"
+echo "OK   Cleanup distinguishes an active writer from an exited process"
+
+# No real CLI is required. A separate tool succeeds even when kind fails.
+cat > bin/kind <<'SH'
+#!/bin/sh
+echo "$MODE" >> "$HOME/calls"
+echo 'generator diagnostic' >&2
+case "$MODE" in
+    fail) echo partial; exit 7 ;;
+    empty) exit 0 ;;
+    *) echo "#compdef kind"; echo "# $MODE" ;;
+esac
+SH
+cat > bin/colima <<'SH'
+#!/bin/sh
+echo '#compdef colima'
+echo "# $MODE"
+SH
+chmod +x bin/kind bin/colima
+rm "$cache/_kind"
+export MODE=fail
+completion_shell start >log 2>&1
+[[ ! -s log && -f $cache/.failed-_kind && ! -e $cache/_kind ]]
+completion_shell start >log 2>&1
+[[ ! -s log && $(<"$HOME/calls") == fail ]]
+export MODE=good
+completion_shell refresh >log 2>&1
+[[ ! -e $cache/.failed-_kind && $(<"$cache/_kind") == *'# good' ]]
+echo "OK   Quiet startup, skipped retries and manual recovery"
+
+for MODE in fail empty; do
+    if completion_shell refresh >log 2>&1; then
+        print -u2 "Unexpected success for $MODE"
+        exit 1
+    fi
+    grep -q 'Failed to generate _kind' log
+    [[ $(<"$cache/_kind") == *'# good' && ! -e $cache/.failed-_kind ]]
+    [[ $(<"$cache/_colima") == *"# $MODE" && -s $old/_personal ]]
+    leftovers=("$cache"/._kind.*(N))
+    (( $#leftovers == 0 ))
+done
+print '#compdef kind' > "$HOME/package/_kind"
+completion_shell refresh
+[[ $(<"$cache/_kind") == *'# good' ]]
+echo "OK   Atomic refresh, failure status, other tools and package priority"

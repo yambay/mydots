@@ -80,3 +80,15 @@ A nonempty cached file wins over an older copy. Empty old files are discarded. I
 - macOS: BSD `ls` colors and `ps` options.
 - Ubuntu: apt aliases (`aud`, `aug`, `aul`, `aar`, `ai`, `asr`), GNU `ls` colors.
 - Zsh configures Java and Colima only when they are installed.
+
+## Tests
+
+Run the same checks as GitHub Actions from the repository root:
+
+```sh
+./tests/run
+```
+
+The tests require Bash, Zsh, Git and Python 3. They also run ShellCheck and headless Vim checks when those programs are installed. GitHub Actions runs the suite on Ubuntu and macOS.
+
+Each suite uses a temporary home directory and a copy of the dotfiles. The tests cover installation and rollback, completion migration and refresh, shell startup, aliases and Git prompt markers. Stub commands simulate missing tools and failures. The runner removes the temporary directories on exit.

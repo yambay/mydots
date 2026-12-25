@@ -1,0 +1,66 @@
+#!/usr/bin/env bash
+# Run from any directory. Only the disposable copies below are installed.
+set -euo pipefail
+unset CDPATH
+umask 077
+cd -P "$(dirname "$0")/.."
+root=$PWD
+
+for file in install.sh tests/run tests/install.bash; do bash -n "$file"; done
+for file in zsh/.zshenv zsh/.zshrc zsh/*.zsh tests/*.zsh; do zsh -fn -o no_bgnice "$file"; done
+python3 -c 'import json
+with open("copilot/settings.json") as f:
+    settings = json.load(f)
+if settings.get("allowedUrls"):
+    raise SystemExit("Keep allowed URLs in the local Copilot settings")'
+if command -v shellcheck >/dev/null; then
+    shellcheck --severity=warning install.sh tests/run tests/install.bash
+else
+    echo "SKIP ShellCheck (not installed)"
+fi
+echo "OK   Shell syntax and Copilot JSON"
+
+work=$(mktemp -d "${TMPDIR:-/tmp}/mydots-tests.XXXXXXXX")
+trap 'rm -rf "$work"' EXIT
+work=$(cd -P "$work" && pwd)
+
+# Use only Zsh's own functions. Runner-specific site and vendor directories
+# can trigger an interactive compaudit prompt even when no CLI tools are used.
+zsh_fpath=$(env -i PATH="$PATH" HOME="$work" zsh -fc '
+    fpath=(${(M)fpath:#*/zsh/(|$ZSH_VERSION/)functions(|/*)})
+    autoload -Uz +X compinit || exit 1
+    print -r -- "$FPATH"
+')
+
+run_suite() (
+    local suite=$1
+    shift
+    echo "== $suite =="
+    mkdir "$work/$suite"
+    cd "$work/$suite"
+    mkdir bin home "repo copy"
+    cp -R "$root"/{install.sh,.vimrc,zsh,ghostty,copilot} "repo copy/"
+    # Keep optional generators and user-installed commands out of PATH.
+    for cmd in bash basename cat chmod cmp cp dirname git grep head id ln ls \
+               mkdir mktemp mv readlink rm rmdir sed touch zsh; do
+        ln -s "$(command -v "$cmd")" "bin/$cmd"
+    done
+    env -i HOME="$PWD/home" REPO="$PWD/repo copy" PATH="$PWD/bin" FPATH="$zsh_fpath" TMPDIR="$PWD/" \
+        USER="$(id -un)" LOGNAME="$(id -un)" SHELL=/bin/zsh TERM=xterm-256color \
+        "$@" "$root/tests/$suite"
+)
+
+run_suite install.bash bash
+run_suite completion.zsh zsh -f
+run_suite startup.zsh zsh -fi -c 'source "$1"' test
+
+if command -v vim >/dev/null; then
+    env -i HOME="$work/startup.zsh/home" PATH=/usr/bin:/bin \
+        "$(command -v vim)" -Nu "$work/startup.zsh/home/.vimrc" -i NONE -n -es "$work/example.yaml" \
+        -c 'if &shiftwidth != 2 || !&undofile || !&expandtab | cquit | endif' \
+        -c 'edit ~/example.json' -c 'if &shiftwidth != 4 | cquit | endif' -c 'qa!'
+    echo "OK   Vim YAML and JSON settings"
+else
+    echo "SKIP Vim (not installed)"
+fi
+echo "All tests passed"

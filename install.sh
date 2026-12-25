@@ -12,7 +12,7 @@ if (( $# )); then
     exit 2
 fi
 
-DOTS_DIR="$(CDPATH= cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+DOTS_DIR="$(CDPATH='' cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 
 # Check the entire manifest, including files sourced by .zshrc, before any writes.
 for file in .vimrc zsh/.zshenv zsh/.zshrc zsh/{aliases,completion,vcs_info}.zsh \
