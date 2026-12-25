@@ -20,7 +20,10 @@ function apt-get() { return 0; }
 mkdir -p "$HOME/.cache"
 print 'echo previous' > "$HOME/.cache/.zsh_history"
 source "$HOME/.zshenv"
+HOMEBREW_PREFIX="$HOME/brew prefix"
+mkdir -p "$HOMEBREW_PREFIX"/opt/openjdk@{21,25}/bin
 source "$HOME/.zshrc" || exit 1
+[[ $PATH != *openjdk* && -z $JAVA_VERSION && -z $DOCKER_HOST ]]
 [[ $ZSH_SETTINGS == "$REPO/zsh" && $EDITOR == vi && $VISUAL == vi ]]
 [[ $HISTFILE == "$XDG_STATE_HOME/zsh/history" && $(<"$HISTFILE") == 'echo previous' ]]
 [[ ! -e $HOME/.cache/.zsh_history && -s $ZCOMPDUMP ]]
@@ -30,6 +33,60 @@ print 'export EDITOR=test-editor' > "$HOME/.zshrc.local"
 source "$HOME/.zshrc" || exit 1
 [[ $EDITOR == test-editor && $#fpath == ${#${(u)fpath}} ]]
 echo "OK   Symlink resolution, editor fallback, history, aliases and local overrides"
+
+source "$ZSH_SETTINGS/modules/colima.zsh"
+[[ -z $DOCKER_HOST && -z $TESTCONTAINERS_DOCKER_SOCKET_OVERRIDE ]]
+JAVA_VERSION=17
+source "$ZSH_SETTINGS/modules/java.zsh"
+[[ $PATH != *openjdk* ]]
+echo "OK   Missing Colima and unavailable JDK leave the environment unchanged"
+
+# Only the local file makes this CLI visible to the completion generator.
+mkdir "$HOME/tools"
+printf '#!/bin/sh\necho "#compdef colima"\n' > "$HOME/tools/colima"
+chmod +x "$HOME/tools/colima"
+cat > "$HOME/.zshrc.local" <<'LOCAL'
+path=("$HOME/tools" $path)
+JAVA_VERSION=21
+source "$ZSH_SETTINGS/modules/java.zsh"
+source "$ZSH_SETTINGS/modules/colima.zsh"
+LOCAL
+export XDG_CONFIG_HOME="$HOME/custom config"
+source "$HOME/.zshrc" || exit 1
+[[ $path[1] == "$HOMEBREW_PREFIX/opt/openjdk@21/bin" ]]
+[[ $DOCKER_HOST == "unix://$XDG_CONFIG_HOME/colima/default/docker.sock" ]]
+[[ $TESTCONTAINERS_DOCKER_SOCKET_OVERRIDE == /var/run/docker.sock ]]
+[[ -s $GENERATED_COMPLETIONS_DIR/_colima ]]
+source "$HOME/.zshrc.local"
+[[ $#path == ${#${(u)path}} ]]
+echo "OK   Local modules run before completion generation and keep PATH unique"
+
+(
+    mkdir -p "$HOME/.config/colima" "$HOME/.colima" "$XDG_CONFIG_HOME/colima"
+    export COLIMA_HOME="$HOME/missing"
+    unset DOCKER_HOST
+    source "$ZSH_SETTINGS/modules/colima.zsh"
+    [[ $DOCKER_HOST == "unix://$HOME/.colima/default/docker.sock" ]]
+    export COLIMA_HOME="$HOME/.config/colima/"
+    unset DOCKER_HOST
+    source "$ZSH_SETTINGS/modules/colima.zsh"
+    [[ $DOCKER_HOST == "unix://$HOME/.config/colima/default/docker.sock" ]]
+)
+echo "OK   Colima directory precedence with a custom XDG path and no socket"
+
+unset TESTCONTAINERS_DOCKER_SOCKET_OVERRIDE
+export DOCKER_HOST=unix:///custom.sock
+source "$ZSH_SETTINGS/modules/colima.zsh"
+[[ $DOCKER_HOST == unix:///custom.sock && -z $TESTCONTAINERS_DOCKER_SOCKET_OVERRIDE ]]
+unset DOCKER_HOST
+export DOCKER_CONTEXT=remote
+source "$ZSH_SETTINGS/modules/colima.zsh"
+[[ -z $DOCKER_HOST && -z $TESTCONTAINERS_DOCKER_SOCKET_OVERRIDE ]]
+unset DOCKER_CONTEXT
+export TESTCONTAINERS_DOCKER_SOCKET_OVERRIDE=/custom.sock
+source "$ZSH_SETTINGS/modules/colima.zsh"
+[[ $TESTCONTAINERS_DOCKER_SOCKET_OVERRIDE == /custom.sock ]]
+echo "OK   Colima respects Docker host, context and Testcontainers overrides"
 
 mkdir project
 cd project

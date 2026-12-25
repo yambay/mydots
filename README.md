@@ -50,6 +50,9 @@ On macOS, settings in `~/Library/Application Support/com.mitchellh.ghostty/` can
 | `.vimrc` | Vim configuration |
 | `zsh/.zshenv` | XDG base directory variables (all shells) |
 | `zsh/.zshrc` | Entry point, environment, history |
+| `zsh/.zshrc.local.example` | Template for per-machine settings |
+| `zsh/modules/java.zsh` | Select a Homebrew OpenJDK version |
+| `zsh/modules/colima.zsh` | Configure Docker and Testcontainers for Colima |
 | `zsh/aliases.zsh` | Aliases (macOS/Ubuntu specific ones are set per OS) |
 | `zsh/completion.zsh` | Completion settings and generated completions |
 | `zsh/vcs_info.zsh` | Prompt with Git status (`*` modified, `+` staged, `?` untracked; `vcs-status-toggle` switches the checks off in large repos) |
@@ -58,7 +61,27 @@ On macOS, settings in `~/Library/Application Support/com.mitchellh.ghostty/` can
 
 ## Local settings
 
-Machine-specific settings go into `~/.zshrc.local` (not versioned, sourced at the end of `.zshrc`). Installers that append to `~/.zshrc` (nvm, sdkman, `ng` autocompletion, ...) write through the symlink into this repository; move such lines into `~/.zshrc.local`.
+Zsh loads `~/.zshrc.local` after aliases and before completions and the prompt, so the completion generators can find tools added to `PATH` locally. If the file is missing, `install.sh` copies [the template](zsh/.zshrc.local.example) with all modules disabled.
+
+### Upgrading from automatic Java and Colima setup
+
+**After `git pull`, new shells stop selecting Java 25 and Colima automatically.** The linked `~/.zshrc` changes immediately. Running `install.sh` again leaves an existing `~/.zshrc.local` untouched, including files that predate the template.
+
+To keep both settings, add the following lines once to `~/.zshrc.local` (create it if missing, or uncomment the matching lines in the installed copy). Open a new terminal tab to apply the changes.
+
+```zsh
+JAVA_VERSION=25
+
+source "$ZSH_SETTINGS/modules/java.zsh"
+source "$ZSH_SETTINGS/modules/colima.zsh"
+```
+
+- The Java module prepends the selected Homebrew `openjdk@<version>/bin` to `PATH` if installed.
+- The Colima module requires the `colima` command and leaves existing `DOCKER_HOST` or `DOCKER_CONTEXT` selections alone. It defaults `TESTCONTAINERS_DOCKER_SOCKET_OVERRIDE` to `/var/run/docker.sock` when it selects Colima.
+
+The module locates `default/docker.sock` using [Colima 0.10.3's directory order](https://github.com/abiosoft/colima/blob/v0.10.3/config/files.go#L46-L91). It checks for an existing `$COLIMA_HOME`, then an existing `~/.colima`, then uses `$XDG_CONFIG_HOME/colima`. The socket can appear after shell startup. If Colima uses an existing `~/.config/colima` despite a custom XDG path, put `export COLIMA_HOME="$HOME/.config/colima"` before sourcing the module.
+
+Installers that append to `~/.zshrc` (nvm, sdkman, ...) write through the symlink into this repository. Move those lines into `~/.zshrc.local`.
 
 ## Completions
 
@@ -82,10 +105,9 @@ For a regular directory, a nonempty cached file wins over an older copy. Empty o
 
 ## Platform notes
 
-- Wherever Homebrew is installed (macOS, Linuxbrew): `brew shellenv`, Homebrew aliases (`b`, `bud`, `bug`, `bo`), completion paths and the Java path.
+- Wherever Homebrew is installed (macOS, Linuxbrew): `brew shellenv`, Homebrew aliases (`b`, `bud`, `bug`, `bo`) and completion paths.
 - macOS: BSD `ls` colors and `ps` options.
 - Ubuntu: apt aliases (`aud`, `aug`, `aul`, `aar`, `ai`, `asr`), GNU `ls` colors.
-- Zsh configures Java and Colima only when they are installed.
 
 ## Tests
 

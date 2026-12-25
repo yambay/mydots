@@ -18,15 +18,6 @@ unset brew
 # User binaries (~/.profile is not read by zsh)
 [[ -d $HOME/.local/bin ]] && path=($HOME/.local/bin $path)
 
-# Java (Homebrew openjdk, if installed)
-[[ -n $HOMEBREW_PREFIX && -d $HOMEBREW_PREFIX/opt/openjdk@25/bin ]] && path=($HOMEBREW_PREFIX/opt/openjdk@25/bin $path)
-
-# Colima as Docker runtime (only if installed)
-if (( $+commands[colima] )); then
-    export DOCKER_HOST="unix://${HOME}/.config/colima/default/docker.sock"
-    export TESTCONTAINERS_DOCKER_SOCKET_OVERRIDE=/var/run/docker.sock
-fi
-
 # Brew config
 export HOMEBREW_NO_ENV_HINTS=1
 
@@ -66,9 +57,12 @@ setopt hist_find_no_dups      # skip duplicates when searching
 setopt hist_ignore_space      # do not store commands starting with a space
 setopt hist_verify            # show history expansion (!!) before executing
 
-source $ZSH_SETTINGS/aliases.zsh	# bind aliases
-source $ZSH_SETTINGS/completion.zsh	# activate completion settings
-source $ZSH_SETTINGS/vcs_info.zsh	# Add Git information to the prompt and activate prompt config
+source "$ZSH_SETTINGS/aliases.zsh"
 
-# Machine-specific settings and lines appended by installers (nvm, sdkman, ...); not versioned
-if [[ -r ~/.zshrc.local ]]; then source ~/.zshrc.local; fi
+# Load local tools before generating their completions.
+if [[ -f ~/.zshrc.local && -r ~/.zshrc.local ]]; then
+    source ~/.zshrc.local
+fi
+
+source "$ZSH_SETTINGS/completion.zsh"
+source "$ZSH_SETTINGS/vcs_info.zsh"

@@ -19,7 +19,8 @@ COPILOT_DIR="${COPILOT_HOME:-$HOME/.copilot}"
 # Check the entire manifest, including files sourced by .zshrc, before any writes.
 sources=(
     "$DOTS_DIR/.vimrc"
-    "$DOTS_DIR"/zsh/{.zshenv,.zshrc,aliases.zsh,completion.zsh,vcs_info.zsh}
+    "$DOTS_DIR"/zsh/{.zshenv,.zshrc,.zshrc.local.example,aliases.zsh,completion.zsh,vcs_info.zsh}
+    "$DOTS_DIR"/zsh/modules/{java,colima}.zsh
     "$DOTS_DIR/ghostty/config.ghostty"
     "$DOTS_DIR"/copilot/{copilot-instructions.md,settings.json}
 )
@@ -32,7 +33,7 @@ done
 
 # Resolve parent symlinks, but keep the final entry intact: a correctly
 # installed symlink points at a source and is safe to leave in place.
-for dest in "$HOME"/{.vimrc,.zshenv,.zshrc} "$CONFIG_HOME/ghostty" \
+for dest in "$HOME"/{.vimrc,.zshenv,.zshrc,.zshrc.local} "$CONFIG_HOME/ghostty" \
             "$COPILOT_DIR"/{copilot-instructions.md,settings.json}; do
     [[ -e "$dest" || -L "$dest" ]] || continue
     parent=$(CDPATH='' cd -P "$(dirname "$dest")" && pwd -P)
@@ -96,7 +97,7 @@ link() (
     echo "Linked: $dest -> $src"
 )
 
-# For files that the application rewrites itself: copy once, never overwrite local changes.
+# Copy templates once, never overwrite local changes.
 # A symlink into this repository from an older install is replaced by a copy.
 copy_once() (
     local src="$1" dest="$2" tmp
@@ -117,9 +118,15 @@ copy_once() (
     echo "Copied: $src -> $dest"
 )
 
+if [[ "$HOME/.zshrc" -ef "$DOTS_DIR/zsh/.zshrc" || -e "$HOME/.zshrc.local" || -L "$HOME/.zshrc.local" ]]; then
+    echo "Upgrade note: Java 25 and Colima are now optional. To keep them, enable the modules in $HOME/.zshrc.local."
+    echo "See $DOTS_DIR/zsh/.zshrc.local.example for the lines to use. Existing local files are not updated."
+fi
+
 link "$DOTS_DIR/.vimrc" "$HOME/.vimrc"
 link "$DOTS_DIR/zsh/.zshenv" "$HOME/.zshenv"
 link "$DOTS_DIR/zsh/.zshrc" "$HOME/.zshrc"
+copy_once "$DOTS_DIR/zsh/.zshrc.local.example" "$HOME/.zshrc.local"
 
 ensure_dir "$CONFIG_HOME"
 link "$DOTS_DIR/ghostty" "$CONFIG_HOME/ghostty"

@@ -1,0 +1,10 @@
+# Uncomment the modules you use on this machine.
+# This file runs after aliases and before completions and the prompt.
+
+# Homebrew OpenJDK
+# JAVA_VERSION=25
+# source "$ZSH_SETTINGS/modules/java.zsh"
+
+# Colima as the default Docker runtime
+# source "$ZSH_SETTINGS/modules/colima.zsh"
+

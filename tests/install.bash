@@ -10,19 +10,35 @@ export CDPATH="$PWD"
 installer="repo copy/install.sh"
 settings="$COPILOT_HOME/settings.json"
 template="$REPO/copilot/settings.json"
+local_rc="$HOME/.zshrc.local"
+local_template="$REPO/zsh/.zshrc.local.example"
 
 echo original > "$HOME/.vimrc"
 "$installer" --dry-run > preview
 grep -q 'Would back up' preview
+grep -Fq "Would copy: $local_template -> $local_rc" preview
+if grep -q 'Upgrade note' preview; then exit 1; fi
+[[ ! -e "$local_rc" && ! -L "$local_rc" ]]
 [[ $(<"$HOME/.vimrc") == original && ! -e "$XDG_CONFIG_HOME" && ! -e "$COPILOT_HOME" ]]
 [[ ! -L "$HOME/.zshenv" && ! -L "$HOME/.zshrc" ]]
 if "$installer" --invalid >log 2>&1; then exit 1; fi
-mv "$template" saved
-if "$installer" >log 2>&1; then exit 1; fi
-grep -q 'settings.json' log
-[[ ! -L "$HOME/.vimrc" && ! -e "$HOME/.zshrc" ]]
-mv saved "$template"
+for src in "$template" "$local_template" "$REPO"/zsh/modules/{java,colima}.zsh; do
+    mv "$src" saved
+    if "$installer" >log 2>&1; then exit 1; fi
+    grep -Fq "$src" log
+    [[ ! -L "$HOME/.vimrc" && ! -e "$HOME/.zshrc" && ! -e "$local_rc" ]]
+    mv saved "$src"
+done
 echo "OK   Dry run, invalid arguments and preflight before any changes"
+
+# An older checkout may have linked .zshrc before local modules existed.
+ln -s "$REPO/zsh/.zshrc" "$HOME/.zshrc"
+"$installer" --dry-run > preview
+grep -Fq 'Upgrade note: Java 25 and Colima' preview
+grep -Fq "Would copy: $local_template -> $local_rc" preview
+[[ ! -e "$local_rc" ]]
+rm "$HOME/.zshrc"
+echo "OK   Upgrade notice with a linked .zshrc and no local file"
 
 # Reject overlaps before the first backup, even when a parent is a symlink.
 expect_overlap() {
@@ -64,14 +80,28 @@ mkdir -p "$XDG_CONFIG_HOME/ghostty" "$COPILOT_HOME"
 echo old > "$XDG_CONFIG_HOME/ghostty/config"
 ln -s missing "$HOME/.zshrc"
 ln -s "$template" "$settings"
-printf '#!/bin/sh\necho partial > "$2"\nexit 23\n' > faults/cp
+cat > faults/cp <<'SH'
+#!/bin/sh
+if [ "$1" = "$REPO/copilot/settings.json" ]; then
+    echo partial > "$2"
+    exit 23
+fi
+exec "$PWD/bin/cp" "$@"
+SH
 chmod +x faults/cp
 rm faults/ln
 rc=0
 PATH="$PWD/faults:$PATH" "$installer" >log 2>&1 || rc=$?
 [[ $rc == 23 && $(readlink "$settings") == "$template" ]]
 ! compgen -G "$settings.tmp.*" >/dev/null || exit 1
+[[ -f "$local_rc" && ! -L "$local_rc" ]]
+cmp "$local_rc" "$local_template"
+echo 'JAVA_VERSION=21' > "$local_rc"
 "$installer" >log
+grep -Fq 'Upgrade note: Java 25 and Colima' log
+grep -Fq "$local_template" log
+[[ $(<"$local_rc") == 'JAVA_VERSION=21' && ! -L "$local_rc" ]]
+echo "OK   Zsh local template copied once and edits preserved on reinstall"
 [[ ! -L "$settings" ]]
 cmp "$settings" "$template"
 echo local > "$settings"
