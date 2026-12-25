@@ -96,12 +96,13 @@ echo 'generator diagnostic' >&2
 case "$MODE" in
     fail) echo partial; exit 7 ;;
     empty) exit 0 ;;
-    *) echo "#compdef kind"; echo "# $MODE" ;;
+    *) echo "#compdef kind"; echo "kind_version=$MODE"; echo "# $MODE" ;;
 esac
 SH
 cat > bin/colima <<'SH'
 #!/bin/sh
 echo '#compdef colima'
+echo "colima_version=$MODE"
 echo "# $MODE"
 SH
 chmod +x bin/kind bin/colima
@@ -115,6 +116,36 @@ export MODE=good
 completion_shell refresh >log 2>&1
 [[ ! -e $cache/.failed-_kind && $(<"$cache/_kind") == *'# good' ]]
 echo "OK   Quiet startup, skipped retries and manual recovery"
+
+# Invoke the functions directly so Zsh loads their bodies in this same shell.
+(
+    source "$REPO/zsh/completion.zsh" || exit 1
+    _kind
+    _colima
+    [[ $kind_version == good && $colima_version == good ]]
+
+    export MODE=next
+    update-completions >log 2>&1
+    _kind
+    _colima
+    [[ $kind_version == next && $colima_version == next ]]
+
+    MODE=fail
+    if update-completions >log 2>&1; then exit 1; fi
+    unset kind_version colima_version
+    _kind
+    _colima
+    [[ $kind_version == next && $colima_version == fail ]]
+
+    # A local override must survive even when its cache file is updated.
+    _kind() { kind_version=custom; }
+    MODE=good
+    unset ng_loaded
+    update-completions >log 2>&1
+    _kind
+    [[ $kind_version == custom && $ng_loaded == yes ]]
+)
+echo "OK   Loaded completions refresh in the current shell, including partial success"
 
 for MODE in fail empty; do
     if completion_shell refresh >log 2>&1; then

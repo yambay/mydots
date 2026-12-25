@@ -46,38 +46,44 @@ _migrate_completion() {
 
 # Generate completion files only if missing. Regenerate all with: update-completions
 _gen_completion() {  # usage: _gen_completion <command> <file> <args...>
-    local cmd=$1 file="$GENERATED_COMPLETIONS_DIR/$2" tmp
+    local cmd=$1 func=$2 file="$GENERATED_COMPLETIONS_DIR/$2" tmp
     local marker="$GENERATED_COMPLETIONS_DIR/.failed-$2"
     _migrate_completion "$2" || return 1
     shift 2
     # Reap interrupted writes without unlinking another shell's active file.
-    for tmp in "$GENERATED_COMPLETIONS_DIR/.${file:t}".<1->.????????(N.); do
+    for tmp in "$GENERATED_COMPLETIONS_DIR/.$func".<1->.????????(N.); do
         kill -0 "${tmp:r:e}" 2>/dev/null || rm -f "$tmp"
     done
     # Older temporary files have no PID. Give those a day to finish.
-    for tmp in "$GENERATED_COMPLETIONS_DIR/.${file:t}".????????(N.mh+24); do
+    for tmp in "$GENERATED_COMPLETIONS_DIR/.$func".????????(N.mh+24); do
         rm -f "$tmp"
     done
     if [[ -s $file && -e $marker ]]; then rm -f "$marker"; fi
     (( $+commands[$cmd] )) || return 0
     [[ $_completion_mode != refresh && ( -s $file || -e $marker ) ]] && return 0
-    local -a other=( ${^fpath:#$GENERATED_COMPLETIONS_DIR}/${file:t}(N) )
+    local -a other=( ${^fpath:#$GENERATED_COMPLETIONS_DIR}/$func(N) )
     (( $#other )) && return 0
 
     # Keep the last working file in place until the replacement is ready.
     setopt localoptions localtraps
-    tmp=$(mktemp "$GENERATED_COMPLETIONS_DIR/.${file:t}.$$.XXXXXXXX") || return 1
+    tmp=$(mktemp "$GENERATED_COMPLETIONS_DIR/.$func.$$.XXXXXXXX") || return 1
     # Clean up only this shell's file and propagate the interrupt.
     TRAPINT() { rm -f "$tmp"; return $((128 + $1)); }
     # Some tools (ng) select the script flavor from $SHELL, which may be bash.
     if SHELL=zsh "$cmd" "$@" > "$tmp" </dev/null && [[ -s $tmp ]] && mv -f "$tmp" "$file"; then
         _completions_generated=1
         if [[ -e $marker ]]; then rm -f "$marker"; fi
+        # compinit updates registrations but keeps previously loaded bodies.
+        # Only invalidate a function that came from the file we just replaced.
+        if [[ $_completion_mode == refresh && ${functions_source[$func]:-} == "$file" ]]; then
+            unfunction "$func" || return 1
+            autoload -Uz "$func"
+        fi
     else
         rm -f "$tmp"
         if [[ ! -s $file ]]; then touch "$marker"; fi
         if [[ $_completion_mode == refresh ]]; then
-            print -u2 -- "Failed to generate ${file:t} with $cmd"
+            print -u2 -- "Failed to generate $func with $cmd"
         fi
         return 1
     fi

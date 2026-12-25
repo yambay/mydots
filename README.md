@@ -66,7 +66,7 @@ update-completions
 
 Startup is silent. If a generator fails or produces empty output, zsh keeps the previous file. If there is no nonempty cached file, zsh writes a marker such as `.failed-_kind` to avoid retrying on every startup.
 
-`update-completions` retries failed generators, shows diagnostics and continues with the other tools. It returns a nonzero status if any generator fails. On success, each file is replaced atomically and its failure marker is removed.
+`update-completions` retries failed generators, shows diagnostics and continues with the other tools. It returns a nonzero status if any generator fails. Each successful update replaces the cached file atomically, clears its failure marker and takes effect on the next Tab press in the current shell.
 
 ### Automatic migration
 
