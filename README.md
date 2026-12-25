@@ -79,7 +79,9 @@ source "$ZSH_SETTINGS/modules/colima.zsh"
 - The Java module prepends the selected Homebrew `openjdk@<version>/bin` to `PATH` if installed.
 - The Colima module requires the `colima` command and leaves existing `DOCKER_HOST` or `DOCKER_CONTEXT` selections alone. It defaults `TESTCONTAINERS_DOCKER_SOCKET_OVERRIDE` to `/var/run/docker.sock` when it selects Colima.
 
-The module locates `default/docker.sock` using [Colima 0.10.3's directory order](https://github.com/abiosoft/colima/blob/v0.10.3/config/files.go#L46-L91). It checks for an existing `$COLIMA_HOME`, then an existing `~/.colima`, then uses `$XDG_CONFIG_HOME/colima`. The socket can appear after shell startup. If Colima uses an existing `~/.config/colima` despite a custom XDG path, put `export COLIMA_HOME="$HOME/.config/colima"` before sourcing the module.
+The module locates `<profile>/docker.sock` using [Colima 0.10.3's directory order](https://github.com/abiosoft/colima/blob/v0.10.3/config/files.go#L46-L91). It checks for an existing `$COLIMA_HOME`, then an existing `~/.colima`, then uses `$XDG_CONFIG_HOME/colima`. The socket can appear after shell startup. If Colima uses an existing `~/.config/colima` despite a custom XDG path, put `export COLIMA_HOME="$HOME/.config/colima"` before sourcing the module.
+
+To select a profile, add `export COLIMA_PROFILE=work` before sourcing the module. Both `work` and `colima-work` select `work/docker.sock`. An unset or empty value, `default` and `colima` all select `default/docker.sock`.
 
 Installers that append to `~/.zshrc` (nvm, sdkman, ...) write through the symlink into this repository. Move those lines into `~/.zshrc.local`.
 

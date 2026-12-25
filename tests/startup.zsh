@@ -74,6 +74,24 @@ echo "OK   Local modules run before completion generation and keep PATH unique"
 )
 echo "OK   Colima directory precedence with a custom XDG path and no socket"
 
+(
+    export COLIMA_HOME="$HOME/profiles"
+    mkdir "$COLIMA_HOME"
+    for name expected in \
+        '' default \
+        default default \
+        colima default \
+        work work \
+        colima-work work \
+        colima-colima-work colima-work; do
+        unset DOCKER_HOST
+        export COLIMA_PROFILE=$name
+        source "$ZSH_SETTINGS/modules/colima.zsh"
+        [[ $DOCKER_HOST == "unix://$COLIMA_HOME/$expected/docker.sock" && $COLIMA_PROFILE == "$name" ]]
+    done
+)
+echo "OK   Colima profiles use the short name without changing COLIMA_PROFILE"
+
 unset TESTCONTAINERS_DOCKER_SOCKET_OVERRIDE
 export DOCKER_HOST=unix:///custom.sock
 source "$ZSH_SETTINGS/modules/colima.zsh"
