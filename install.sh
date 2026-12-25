@@ -83,6 +83,15 @@ for entry in "$home_dir"/{.vimrc,.zshenv,.zshrc,.zshrc.local} "$config_dir/ghost
     done
 done
 
+# Check both copy_once destinations before the first backup. Preserve
+# dangling user links, but reject directories and special files.
+for dest in "$HOME/.zshrc.local" "$COPILOT_DIR/settings.json"; do
+    if [[ -e "$dest" && ! -f "$dest" ]]; then
+        echo "Expected a regular file: $dest" >&2
+        exit 1
+    fi
+done
+
 ensure_dir() {
     if [[ -d "$1" ]]; then return; fi
     if [[ -e "$1" || -L "$1" ]]; then

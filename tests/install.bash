@@ -40,6 +40,32 @@ grep -Fq "Would copy: $local_template -> $local_rc" preview
 rm "$HOME/.zshrc"
 echo "OK   Upgrade notice with a linked .zshrc and no local file"
 
+expect_invalid_copy_target() {
+    local target=$1
+    shift
+    if "$installer" "$@" >log 2>&1; then
+        echo "Installer accepted invalid copy destination $target" >&2
+        exit 1
+    fi
+    grep -Fq "Expected a regular file: $target" log
+    [[ ! -L "$HOME/.vimrc" && $(<"$HOME/.vimrc") == original && ! -e "$HOME/.zshrc" ]]
+}
+mkdir "$COPILOT_HOME"
+for target in "$local_rc" "$settings"; do
+    mkdir "$target"
+    expect_invalid_copy_target "$target" --dry-run
+    expect_invalid_copy_target "$target"
+    rmdir "$target"
+    ln -s "$HOME" "$target"
+    expect_invalid_copy_target "$target"
+    rm "$target"
+    mkfifo "$target"
+    expect_invalid_copy_target "$target"
+    rm "$target"
+done
+rmdir "$COPILOT_HOME"
+echo "OK   Copy targets are checked before writes, including directories, links and FIFOs"
+
 # Reject overlaps before the first backup, even when a parent is a symlink.
 expect_overlap() {
     if "$installer" "$@" >log 2>&1; then

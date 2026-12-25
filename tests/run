@@ -44,7 +44,7 @@ run_suite() (
     cp -R "$root"/{install.sh,.vimrc,zsh,ghostty,copilot} "repo copy/"
     # Keep optional generators and user-installed commands out of PATH.
     for cmd in bash basename cat chmod cmp cp dirname git grep head id ln ls \
-               mkdir mktemp mv readlink rm rmdir sed touch zsh; do
+               mkdir mkfifo mktemp mv readlink rm rmdir sed touch zsh; do
         ln -s "$(command -v "$cmd")" "bin/$cmd"
     done
     env -i HOME="$PWD/home" REPO="$PWD/repo copy" PATH="$PWD/bin" FPATH="$zsh_fpath" TMPDIR="$PWD/" \

@@ -36,7 +36,9 @@ The installer links `~/.vimrc`, `~/.zshenv`, `~/.zshrc` and `~/.copilot/copilot-
 
 Before replacing a file, directory or symlink, the installer moves it into a unique backup directory beside the destination, for example `~/.zshrc.bak.A1b2C3d4/.zshrc`. It prints the backup path. If linking fails, it restores that item. If another process has occupied the destination, the backup is kept for manual recovery. Earlier successful steps remain in place.
 
-Copilot CLI settings stay local. The installer copies `copilot/settings.json` to `$COPILOT_HOME/settings.json` (default `~/.copilot/settings.json`) if the destination is missing. For both this file and `~/.zshrc.local`, any symlink resolving to its own template is replaced with a local copy, including relative links. The old link stays in place until the copy is ready. Other links and local edits are preserved.
+Copilot CLI settings stay local. The installer copies `copilot/settings.json` to `$COPILOT_HOME/settings.json` (default `~/.copilot/settings.json`) if the destination is missing. For both this file and `~/.zshrc.local`, any symlink resolving to its own template is replaced with a local copy, including relative links. The old link stays in place until the copy is ready. Local edits, links to other regular files and dangling links are preserved.
+
+If either copy destination is a directory or a special file, even through a symlink, the installer stops before making any changes. The same check runs in `--dry-run` mode.
 
 The installer links `~/.config/ghostty` (or `$XDG_CONFIG_HOME/ghostty`) to this repository’s `ghostty/` directory. Setting `XDG_CONFIG_HOME` to the repository root would make the link point to itself.
 
