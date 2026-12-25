@@ -52,11 +52,21 @@ Machine-specific settings go into `~/.zshrc.local` (not versioned, sourced at th
 
 ## Completions
 
-Completion files for installed tools (kubectl, rustup, cargo, kind, crc, oc, podman, ng, colima) are generated into `~/.config/zsh/completions` on the first shell start, only if the tool is installed and the file does not exist yet. To regenerate them (e.g. after a tool update), run:
+At startup, zsh generates missing completions for installed tools (kubectl, rustup, cargo, kind, crc, oc, podman, ng, colima) in `$XDG_CACHE_HOME/zsh/completions` (default `~/.cache/zsh/completions`). Package-provided completions take precedence over cached files. To refresh the cache after a tool update, run:
 
 ```zsh
 update-completions
 ```
+
+Startup is silent. If a generator fails or produces empty output, zsh keeps the previous file. If there is no nonempty cached file, zsh writes a marker such as `.failed-_kind` to avoid retrying on every startup.
+
+`update-completions` retries failed generators, shows diagnostics and continues with the other tools. It returns a nonzero status if any generator fails. On success, each file is replaced atomically and its failure marker is removed.
+
+### Automatic migration
+
+On startup, zsh moves the regular files `_kubectl`, `_rustup`, `_cargo`, `_kind`, `_crc`, `_oc`, `_podman`, `_ng` and `_colima` from `$XDG_CONFIG_HOME/zsh/completions` (default `~/.config/zsh/completions`) into the cache, even if the tools are no longer installed.
+
+A nonempty cached file wins over an older copy. Empty old files are discarded. If copying fails, the original stays available for the next attempt. Symlinks and unrelated files are left in place. The old directory is removed only when empty.
 
 ## Platform notes
 

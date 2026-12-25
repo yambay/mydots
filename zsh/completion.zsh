@@ -1,55 +1,137 @@
 # Settings for autocompletion
 
 COMPLETIONS_DIR="${XDG_CONFIG_HOME:-$HOME/.config}/zsh/completions"
+GENERATED_COMPLETIONS_DIR="${XDG_CACHE_HOME:-$HOME/.cache}/zsh/completions"
 ZCOMPDUMP="${XDG_CACHE_HOME:-$HOME/.cache}/.zcompdump"
-mkdir -p "$COMPLETIONS_DIR"
-fpath=("$COMPLETIONS_DIR" $fpath)
+# Keep unrelated files and failed migrations available ahead of the cache.
+fpath=($fpath "$GENERATED_COMPLETIONS_DIR")
+if [[ -d $COMPLETIONS_DIR ]]; then fpath=("$COMPLETIONS_DIR" $fpath); fi
+
+_migrate_completion() {
+    local old="$COMPLETIONS_DIR/$1" new="$GENERATED_COMPLETIONS_DIR/$1" fd tmp
+    [[ -f $old && ! -L $old ]] || return 0
+
+    # Keep a stable lock in the cache. The source may be read-only or disappear.
+    local lock="$GENERATED_COMPLETIONS_DIR/.migrate.lock"
+    zmodload zsh/system || return 1
+    if [[ -L $lock || ( -e $lock && ! -f $lock ) ]]; then
+        print -u2 -- "Invalid migration lock file: $lock"
+        return 1
+    fi
+    : >>| "$lock" || return 1
+    if ! zsystem flock -t 2 -i 0.05 -f fd "$lock"; then
+        print -u2 -- "Cannot acquire migration lock: $lock"
+        return 1
+    fi
+    {
+        # Another shell may have migrated this file while we waited.
+        [[ -f $old && ! -L $old ]] || return 0
+        if [[ -L $new || ( -e $new && ! -f $new ) ]]; then
+            print -u2 -- "Cannot migrate $old to $new: expected a regular file"
+            return 1
+        fi
+        if [[ -s $old && ! -s $new ]]; then
+            # Stage in the cache so the final rename stays on one filesystem.
+            tmp=$(mktemp "$GENERATED_COMPLETIONS_DIR/.$1.$$.XXXXXXXX") || return 1
+            cp "$old" "$tmp" && [[ -s $tmp ]] && mv -f "$tmp" "$new" || return 1
+        fi
+        rm -f "$old" || return 1
+        _completions_generated=1
+    } always {
+        if [[ -n $tmp && -e $tmp ]]; then rm -f "$tmp"; fi
+        zsystem flock -u "$fd"
+    }
+}
 
 # Generate completion files only if missing. Regenerate all with: update-completions
 _gen_completion() {  # usage: _gen_completion <command> <file> <args...>
-    local cmd=$1 file="$COMPLETIONS_DIR/$2"; shift 2
+    local cmd=$1 file="$GENERATED_COMPLETIONS_DIR/$2" tmp
+    local marker="$GENERATED_COMPLETIONS_DIR/.failed-$2"
+    _migrate_completion "$2" || return 1
+    shift 2
+    # Reap interrupted writes without unlinking another shell's active file.
+    for tmp in "$GENERATED_COMPLETIONS_DIR/.${file:t}".<1->.????????(N.); do
+        kill -0 "${tmp:r:e}" 2>/dev/null || rm -f "$tmp"
+    done
+    # Older temporary files have no PID. Give those a day to finish.
+    for tmp in "$GENERATED_COMPLETIONS_DIR/.${file:t}".????????(N.mh+24); do
+        rm -f "$tmp"
+    done
+    if [[ -s $file && -e $marker ]]; then rm -f "$marker"; fi
     (( $+commands[$cmd] )) || return 0
-    # Homebrew/apt ship their own completions that stay up to date: they win over generated ones
-    local -a other=( ${^fpath:#$COMPLETIONS_DIR}/${file:t}(N) )
-    if (( $#other )); then
-        rm -f "$file"
-        return 0
-    fi
-    [[ -s $file ]] && return 0
-    # SHELL=zsh: some tools (ng) pick the script flavor from $SHELL, which may be bash
-    if SHELL=zsh "$cmd" "$@" > "$file" 2>/dev/null </dev/null && [[ -s $file ]]; then
+    [[ $_completion_mode != refresh && ( -s $file || -e $marker ) ]] && return 0
+    local -a other=( ${^fpath:#$GENERATED_COMPLETIONS_DIR}/${file:t}(N) )
+    (( $#other )) && return 0
+
+    # Keep the last working file in place until the replacement is ready.
+    setopt localoptions localtraps
+    tmp=$(mktemp "$GENERATED_COMPLETIONS_DIR/.${file:t}.$$.XXXXXXXX") || return 1
+    # Clean up only this shell's file and propagate the interrupt.
+    TRAPINT() { rm -f "$tmp"; return $((128 + $1)); }
+    # Some tools (ng) select the script flavor from $SHELL, which may be bash.
+    if SHELL=zsh "$cmd" "$@" > "$tmp" </dev/null && [[ -s $tmp ]] && mv -f "$tmp" "$file"; then
         _completions_generated=1
+        if [[ -e $marker ]]; then rm -f "$marker"; fi
     else
-        rm -f "$file"
+        rm -f "$tmp"
+        if [[ ! -s $file ]]; then touch "$marker"; fi
+        if [[ $_completion_mode == refresh ]]; then
+            print -u2 -- "Failed to generate ${file:t} with $cmd"
+        fi
+        return 1
     fi
 }
 
 _gen_all_completions() {
-    _gen_completion kubectl _kubectl completion zsh
-    _gen_completion rustup  _rustup  completions zsh
-    _gen_completion rustup  _cargo   completions zsh cargo
-    _gen_completion kind    _kind    completion zsh
-    _gen_completion crc     _crc     completion zsh
-    _gen_completion oc      _oc      completion zsh
-    _gen_completion podman  _podman  completion zsh
-    _gen_completion ng      _ng      completion script
-    _gen_completion colima  _colima  completion zsh
+    local _completion_mode=${1:-missing} failed=0
+    mkdir -p "$GENERATED_COMPLETIONS_DIR" || return 1
+    if [[ $GENERATED_COMPLETIONS_DIR:A == $COMPLETIONS_DIR:A ]]; then
+        print -u2 -- "Cannot cache completions in the personal completions directory"
+        return 1
+    fi
+    _gen_completion kubectl _kubectl completion zsh          || failed=1
+    _gen_completion rustup  _rustup  completions zsh         || failed=1
+    _gen_completion rustup  _cargo   completions zsh cargo   || failed=1
+    _gen_completion kind    _kind    completion zsh          || failed=1
+    _gen_completion crc     _crc     completion zsh          || failed=1
+    _gen_completion oc      _oc      completion zsh          || failed=1
+    _gen_completion podman  _podman  completion zsh          || failed=1
+    _gen_completion ng      _ng      completion script       || failed=1
+    _gen_completion colima  _colima  completion zsh          || failed=1
+    if [[ -d $COMPLETIONS_DIR && ! -L $COMPLETIONS_DIR ]]; then
+        rmdir "$COMPLETIONS_DIR" 2>/dev/null || true
+    fi
+    if [[ ! -d $COMPLETIONS_DIR ]]; then fpath=(${fpath:#$COMPLETIONS_DIR}); fi
+    return $failed
+}
+
+# Some Angular scripts have a stray quote in the loadautofunc check, breaking
+# the first TAB after ng. Leave personal autoload functions to compinit.
+_load_generated_ng() {
+    local -a scripts=( ${^fpath}/_ng(N) )
+    local script=${scripts[1]:-}
+    [[ -f $script && -r $script ]] || return 0
+    [[ $script == "$COMPLETIONS_DIR/_ng" || $script == "$GENERATED_COMPLETIONS_DIR/_ng" ]] || return 0
+    [[ $(<"$script") == *'###-begin-ng-completions-###'* ]] || return 0
+    source "$script"
 }
 
 update-completions() {
-    rm -f "$COMPLETIONS_DIR"/_*(N)
-    _gen_all_completions
-    rm -f "$ZCOMPDUMP"
-    compinit -d "$ZCOMPDUMP"
+    local _completions_generated=0 failed=0
+    _gen_all_completions refresh || failed=1
+    rm -f "$ZCOMPDUMP" || return 1
+    compinit -d "$ZCOMPDUMP" || return 1
+    _load_generated_ng || return 1
+    return $failed
 }
 
 # Use modern completion system (full check once a day, cached dump otherwise)
 autoload -Uz compinit
-_completions_generated=0
-_gen_all_completions
-mkdir -p "${ZCOMPDUMP:h}"
 () {
     setopt localoptions extendedglob
+    local _completions_generated=0
+    mkdir -p "${ZCOMPDUMP:h}"
+    _gen_all_completions 2>/dev/null || true  # Only update-completions reports failures.
     local -a stale
     stale=( $ZCOMPDUMP(#qN.mh+24) )  # non-empty if the dump is older than 24h
     if (( _completions_generated )) || (( ${#stale} )) || [[ ! -f $ZCOMPDUMP ]]; then
@@ -59,11 +141,8 @@ mkdir -p "${ZCOMPDUMP:h}"
         compinit -C -d "$ZCOMPDUMP"
     fi
 }
-unset _completions_generated
 
-# The generated _ng has a stray quote in its loadautofunc check, so the first TAB in a
-# new shell would complete nothing. Sourcing it once registers the completion directly.
-[[ -r $COMPLETIONS_DIR/_ng ]] && source "$COMPLETIONS_DIR/_ng"
+_load_generated_ng
 
 # Autosuggestions (optional plugin: Homebrew, or apt on Ubuntu)
 for plugin in ${HOMEBREW_PREFIX:+$HOMEBREW_PREFIX/share/zsh-autosuggestions/zsh-autosuggestions.zsh} \
