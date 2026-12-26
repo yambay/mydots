@@ -9,9 +9,6 @@ if [[ -d $COMPLETIONS_DIR ]]; then fpath=("$COMPLETIONS_DIR" $fpath); fi
 
 _migrate_completion() {
     local old="$COMPLETIONS_DIR/$1" new="$GENERATED_COMPLETIONS_DIR/$1" fd tmp
-    # Resolving the whole path also catches links such as ~/.config/zsh.
-    [[ -f $old && $old:a == "$old:A" ]] || return 0
-
     # Keep a stable lock in the cache. The source may be read-only or disappear.
     local lock="$GENERATED_COMPLETIONS_DIR/.migrate.lock"
     zmodload zsh/system || return 1
@@ -25,8 +22,13 @@ _migrate_completion() {
         return 1
     fi
     {
-        # Recheck both the directory and the file after waiting for the lock.
-        [[ -f $old && $old:a == "$old:A" ]] || return 0
+        # A linked HOME or XDG root is valid. Protect links below that root
+        # (zsh, completions, or the script itself) while holding the lock.
+        if [[ -L ${COMPLETIONS_DIR:h} || -L $COMPLETIONS_DIR || -L $old ]]; then
+            print -u2 -r -- "Skipped $old: symlink under XDG_CONFIG_HOME"
+            return 0
+        fi
+        [[ -f $old ]] || return 0
         if [[ -L $new || ( -e $new && ! -f $new ) ]]; then
             print -u2 -- "Cannot migrate $old to $new: expected a regular file"
             return 1
@@ -38,8 +40,9 @@ _migrate_completion() {
         fi
         # An explicitly selected empty placeholder has no content to preserve.
         # For a nonempty source, always confirm the copy before removing it.
-        if [[ -s $old ]]; then
-            cmp -s "$old" "$new" || return 0
+        if [[ -s $old ]] && ! cmp -s "$old" "$new"; then
+            print -u2 -r -- "Skipped $old: could not confirm an identical cached copy"
+            return 0
         fi
         rm -f "$old" || return 1
         rm -f "$GENERATED_COMPLETIONS_DIR/.failed-$1" || return 1

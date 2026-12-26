@@ -113,7 +113,7 @@ migrate-completions _kind _kubectl
 
 The command accepts one or more of `_kubectl`, `_rustup`, `_cargo`, `_kind`, `_crc`, `_oc`, `_podman`, `_ng` and `_colima`.
 
-If the old completions directory or any of its parents is a symlink, zsh skips migration and keeps using its contents ahead of the cache.
+Migration works with a symlinked home directory or XDG configuration root. If `zsh/`, `zsh/completions/` or the selected file is a symlink below that root, the command reports the skipped path and leaves the target untouched.
 
 Empty legacy files do not block package or cached completions. Only explicit migration removes these placeholders. For nonempty files, migration verifies that the cached copy is byte-for-byte identical before removing the original. If the contents differ, both files stay in place and the personal completion takes precedence. Failed copies, symlinks and unrelated files stay in place.
 

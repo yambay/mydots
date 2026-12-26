@@ -59,7 +59,9 @@ completion_shell check-ng
 [[ -s $old/_kind && ! -s $cache/_kind && -e $old/_rustup ]]
 if completion_shell migrate _kind ../_personal >log 2>&1; then exit 1; fi
 [[ -s $old/_kind && ! -s $cache/_kind ]]
-completion_shell migrate _kind _kubectl _podman _rustup _oc _ng
+completion_shell migrate _kind _kubectl _podman _rustup _oc _ng 2>log
+grep -Fq "Skipped $old/_oc: symlink" log
+grep -Fq "Skipped $old/_kubectl:" log
 [[ $(<"$cache/_kind") == '#compdef kind' && ! -e $cache/.failed-_kind ]]
 completion_shell check-personal
 [[ $(<"$cache/_kubectl") == '#compdef newer' && $(<"$old/_kubectl") == '#compdef personalctl' ]]
@@ -67,6 +69,18 @@ completion_shell check-personal
 [[ ! -e $old/_rustup && ! -e $cache/_rustup && ! -e $old/_kind ]]
 [[ -L $old/_oc && -s $old/_personal && ! -e $old/_ng ]]
 echo "OK   Read-only migration, cache conflicts, empty files, symlinks and Angular"
+
+(
+    ln -s "$HOME" "$PWD/linked home"
+    export HOME="$PWD/linked home"
+    export XDG_CONFIG_HOME="$HOME/.config" XDG_CACHE_HOME="$HOME/.cache"
+    old=$XDG_CONFIG_HOME/zsh/completions
+    mkdir -p "$old"
+    print '#compdef kind' > "$old/_kind"
+    completion_shell migrate _kind
+    [[ ! -e $old/_kind && $(<"$XDG_CACHE_HOME/zsh/completions/_kind") == '#compdef kind' ]]
+)
+echo "OK   Explicit migration works under a linked home directory"
 
 (
     export XDG_CONFIG_HOME="$HOME/empty config" XDG_CACHE_HOME="$HOME/empty cache"
@@ -251,7 +265,8 @@ echo "OK   Atomic refresh, failure status and other tools"
     print '#compdef sharedcolima' > "$shared/_colima"
     print '#compdef cachedkind' > "$cache/_kind"
     completion_shell check-shared
-    completion_shell migrate _kind _colima
+    completion_shell migrate _kind _colima 2>log
+    grep -Fq "Skipped $XDG_CONFIG_HOME/zsh/completions/_kind: symlink" log
     completion_shell refresh
     [[ -L $XDG_CONFIG_HOME/zsh/completions ]]
     [[ $(<"$shared/_kind") == '#compdef sharedkind' && $(<"$shared/_colima") == '#compdef sharedcolima' ]]
@@ -267,7 +282,8 @@ echo "OK   Symlinked completion directory stays intact and takes priority over t
     print '#compdef sharedkind' > "$shared/_kind"
     print '#compdef sharedcolima' > "$shared/_colima"
     completion_shell check-shared
-    completion_shell migrate _kind _colima
+    completion_shell migrate _kind _colima 2>log
+    grep -Fq "Skipped $XDG_CONFIG_HOME/zsh/completions/_colima: symlink" log
     completion_shell refresh
     [[ -s $shared/_kind && -s $shared/_colima ]]
     [[ ! -e $XDG_CACHE_HOME/zsh/completions/_kind ]]
