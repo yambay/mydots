@@ -48,6 +48,30 @@ completion_shell() {
 XDG_CONFIG_HOME="$HOME/lazy config" XDG_CACHE_HOME="$HOME/lazy cache" completion_shell lazy
 echo "OK   Migration loads only on demand and works on repeated calls"
 
+# Capture generator arguments even for tools with a system-provided completion.
+(
+    export XDG_CONFIG_HOME="$HOME/tools config" XDG_CACHE_HOME="$HOME/tools cache"
+    COMPLETIONS_DIR=$XDG_CONFIG_HOME/zsh/completions
+    GENERATED_COMPLETIONS_DIR=$XDG_CACHE_HOME/zsh/completions
+    source "$REPO/zsh/completions/generate.zsh"
+    _gen_completion() { print -r -- "$@" }
+    _gen_all_completions >actual
+    cat >expected <<'ARGS'
+kubectl _kubectl completion zsh
+rustup _rustup completions zsh
+rustup _cargo completions zsh cargo
+kind _kind completion zsh
+crc _crc completion zsh
+oc _oc completion zsh
+podman _podman completion zsh
+ng _ng completion script
+colima _colima completion zsh
+ARGS
+    cmp expected actual
+    completion_shell migrate "${_mydots_completions[@]}"
+)
+echo "OK   All generated completions use the expected arguments and allow migration"
+
 print '#compdef kind' > "$old/_kind"
 chmod 444 "$old/_kind"
 print '#compdef personalctl' > "$old/_kubectl"
@@ -66,7 +90,10 @@ ng_loaded=yes
 NG
 completion_shell check-ng
 [[ -s $old/_kind && ! -s $cache/_kind && -e $old/_rustup ]]
-if completion_shell migrate _kind ../_personal >log 2>&1; then exit 1; fi
+for invalid in ../_personal '_ki*' _personal; do
+    if completion_shell migrate _kind "$invalid" >log 2>&1; then exit 1; fi
+    grep -Fq "Unknown completion: $invalid" log
+done
 [[ -s $old/_kind && ! -s $cache/_kind ]]
 completion_shell migrate _kind _kubectl _podman _rustup _oc _ng 2>log
 grep -Fq "Skipped $old/_oc: symlink" log

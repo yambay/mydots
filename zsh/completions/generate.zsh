@@ -1,3 +1,6 @@
+# Ordered list shared by generation, explicit migration and empty-file fallback.
+typeset -ga _mydots_completions=(_kubectl _rustup _cargo _kind _crc _oc _podman _ng _colima)
+
 # Generate completion files only if missing. Regenerate all with: update-completions
 _gen_completion() {  # usage: _gen_completion <command> <file> <args...>
     local cmd=$1 func=$2 file="$GENERATED_COMPLETIONS_DIR/$2" tmp
@@ -55,15 +58,15 @@ _gen_all_completions() {
         print -u2 -- "Cannot cache completions in the personal completions directory"
         return 1
     fi
-    _gen_completion kubectl _kubectl completion zsh          || failed=1
-    _gen_completion rustup  _rustup  completions zsh         || failed=1
-    _gen_completion rustup  _cargo   completions zsh cargo   || failed=1
-    _gen_completion kind    _kind    completion zsh          || failed=1
-    _gen_completion crc     _crc     completion zsh          || failed=1
-    _gen_completion oc      _oc      completion zsh          || failed=1
-    _gen_completion podman  _podman  completion zsh          || failed=1
-    _gen_completion ng      _ng      completion script       || failed=1
-    _gen_completion colima  _colima  completion zsh          || failed=1
+    local func
+    for func in "${_mydots_completions[@]}"; do
+        case $func in
+            _rustup) _gen_completion rustup "$func" completions zsh ;;
+            _cargo)  _gen_completion rustup "$func" completions zsh cargo ;;
+            _ng)     _gen_completion ng "$func" completion script ;;
+            *)       _gen_completion "${func#_}" "$func" completion zsh ;;
+        esac || failed=1
+    done
     return $failed
 }
 
@@ -74,8 +77,6 @@ update-completions() {
         fpath=("$COMPLETIONS_DIR" $fpath)
     fi
     _gen_all_completions refresh || failed=1
-    rm -f "$ZCOMPDUMP" || return 1
-    compinit -d "$ZCOMPDUMP" || return 1
-    _load_completion_overrides || return 1
+    _init_completions rebuild || return 1
     return $failed
 }

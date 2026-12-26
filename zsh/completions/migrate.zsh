@@ -52,10 +52,11 @@ _migrate_completions() {
         return 2
     fi
     for func in "$@"; do
-        case $func in
-            _kubectl|_rustup|_cargo|_kind|_crc|_oc|_podman|_ng|_colima) ;;
-            *) print -u2 -- "Unknown completion: $func"; return 2 ;;
-        esac
+        # (e) matches a literal name, even when the argument contains a glob.
+        if (( ! ${_mydots_completions[(Ie)$func]} )); then
+            print -u2 -- "Unknown completion: $func"
+            return 2
+        fi
     done
     mkdir -p "$GENERATED_COMPLETIONS_DIR" || return 1
     if [[ $GENERATED_COMPLETIONS_DIR -ef $COMPLETIONS_DIR ]]; then
@@ -65,8 +66,6 @@ _migrate_completions() {
     for func in "$@"; do
         _migrate_completion "$func" || failed=1
     done
-    rm -f "$ZCOMPDUMP" || return 1
-    compinit -d "$ZCOMPDUMP" || return 1
-    _load_completion_overrides || return 1
+    _init_completions rebuild || return 1
     return $failed
 }

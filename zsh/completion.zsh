@@ -22,8 +22,9 @@ _load_completion_overrides() {
     # autoload to the first usable provider without modifying personal files.
     local empty func
     local -a scripts
-    for empty in "$COMPLETIONS_DIR"/_(kubectl|rustup|cargo|kind|crc|oc|podman|ng|colima)(N.L0); do
+    for empty in "$COMPLETIONS_DIR"/_*(N.L0); do
         func=${empty:t}
+        (( ${_mydots_completions[(Ie)$func]} )) || continue
         scripts=( ${^fpath}/$func(N-.L+0) )
         (( $#scripts )) || continue
         # A warm dump can already have registered an unresolved autoload.
@@ -46,24 +47,30 @@ _load_completion_overrides() {
 
 source "$_mydots_completion_dir/generate.zsh" || return 1
 
-# Use modern completion system (full check once a day, cached dump otherwise)
 autoload -Uz compinit
-() {
-    setopt localoptions extendedglob
-    local _completions_generated=0
-    mkdir -p "${ZCOMPDUMP:h}"
-    _gen_all_completions 2>/dev/null || true  # Only update-completions reports failures.
-    local -a stale
-    stale=( $ZCOMPDUMP(#qN.mh+24) )  # non-empty if the dump is older than 24h
-    if (( _completions_generated )) || (( ${#stale} )) || [[ ! -f $ZCOMPDUMP ]]; then
-        rm -f "$ZCOMPDUMP"  # compinit would otherwise trust a stale dump with the same file count
-        compinit -d "$ZCOMPDUMP"
+_init_completions() {
+    if [[ $1 == cached ]]; then
+        compinit -C -d "$ZCOMPDUMP" || return 1
     else
-        compinit -C -d "$ZCOMPDUMP"
+        # compinit can trust a stale dump if the file count has not changed.
+        rm -f "$ZCOMPDUMP" || return 1
+        compinit -d "$ZCOMPDUMP" || return 1
     fi
+    _load_completion_overrides
 }
 
-_load_completion_overrides
+# Check once a day and after generation. Only update-completions reports failures.
+() {
+    local _completions_generated=0
+    mkdir -p "${ZCOMPDUMP:h}"
+    _gen_all_completions 2>/dev/null || true
+    local -a stale=( "$ZCOMPDUMP"(N.mh+24) )
+    if (( _completions_generated || $#stale )) || [[ ! -f $ZCOMPDUMP ]]; then
+        _init_completions rebuild
+    else
+        _init_completions cached
+    fi
+}
 
 # Autosuggestions (optional plugin: Homebrew, or apt on Ubuntu)
 for plugin in ${HOMEBREW_PREFIX:+$HOMEBREW_PREFIX/share/zsh-autosuggestions/zsh-autosuggestions.zsh} \
