@@ -134,9 +134,25 @@ ensure_dir() {
     fi
 }
 
-# Each operation has its own EXIT trap so it can undo an interrupted replacement.
+# Both installation operations keep the previous entry in a private directory
+# beside the destination. mv -n can return success even when a new file won.
+restore_backup() {
+    local backup=$1 dest=$2
+    if [[ -e "$backup" || -L "$backup" ]]; then
+        if [[ ! -e "$dest" && ! -L "$dest" ]]; then
+            mv -n "$backup" "$dest" || true
+        fi
+        if [[ -e "$backup" || -L "$backup" ]]; then
+            echo "Could not restore $dest. Backup retained at $backup" >&2
+            return
+        fi
+        echo "Restored: $dest" >&2
+    fi
+    rmdir "${backup%/*}"
+}
+
 install_link() (
-    local src="$1" dest="$2" backup_dir backup
+    local src="$1" dest="$2" backup
     if [[ "$(readlink "$dest" 2>/dev/null)" == "$src" ]]; then
         echo "Already linked: $dest"
         return
@@ -147,22 +163,9 @@ install_link() (
         return
     fi
 
-    restore_backup() {
-        if [[ ! -e "$backup" && ! -L "$backup" ]]; then
-            rmdir "$backup_dir"
-        elif [[ ! -e "$dest" && ! -L "$dest" ]] && mv "$backup" "$dest"; then
-            echo "Restored: $dest" >&2
-            rmdir "$backup_dir"
-        else
-            echo "Could not restore $dest. Backup retained at $backup" >&2
-        fi
-    }
-
-    # Keep the backup on the destination filesystem, including for custom XDG paths.
     if [[ -e "$dest" || -L "$dest" ]]; then
-        backup_dir=$(mktemp -d "$dest.bak.XXXXXXXX")
-        backup="$backup_dir/${dest##*/}"
-        trap restore_backup EXIT
+        backup="$(mktemp -d "$dest.bak.XXXXXXXX")/${dest##*/}"
+        trap 'restore_backup "$backup" "$dest"' EXIT
         mv "$dest" "$backup"
         echo "Backup: $dest -> $backup"
     fi
@@ -191,20 +194,7 @@ copy_once() (
     umask 077
     tmp=$(mktemp -d "$dest.tmp.XXXXXXXX")
     previous="$tmp/previous"
-    cleanup_copy() {
-        rm -f "$tmp/copy" "$tmp/error"
-        if [[ -e "$previous" || -L "$previous" ]]; then
-            if [[ ! -e "$dest" && ! -L "$dest" ]]; then
-                mv -n "$previous" "$dest" || true
-            fi
-            if [[ -e "$previous" || -L "$previous" ]]; then
-                echo "Destination changed. Backup retained at $previous" >&2
-                return
-            fi
-        fi
-        rmdir "$tmp"
-    }
-    trap cleanup_copy EXIT
+    trap 'rm -f "$tmp/copy" "$tmp/error"; restore_backup "$previous" "$dest"' EXIT
     cp "$src" "$tmp/copy"
 
     if [[ -n "$target" ]]; then
