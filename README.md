@@ -76,6 +76,8 @@ Zsh loads `~/.zshrc.local` after aliases and before completions and the prompt, 
 
 **After `git pull`, new shells stop selecting Java 25 and Colima automatically.** The linked `~/.zshrc` changes immediately. Running `install.sh` again leaves an existing `~/.zshrc.local` untouched, including files that predate the template.
 
+If `~/.zshrc` already points here and the local file is missing or lacks a `modules/` reference, the installer shows a reminder. A successful installation records it once using an empty directory at `$XDG_STATE_HOME/mydots/zsh-modules-notice` (default `~/.local/state/mydots/zsh-modules-notice`). A dry run leaves that state unchanged.
+
 To keep both settings, add the following lines once to `~/.zshrc.local` (create it if missing, or uncomment the matching lines in the installed copy). Open a new terminal tab to apply the changes.
 
 ```zsh

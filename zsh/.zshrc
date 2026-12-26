@@ -61,10 +61,13 @@ setopt hist_verify            # show history expansion (!!) before executing
 source "$ZSH_SETTINGS/aliases.zsh"
 
 # Pin the syntax checker before local PATH changes, including on re-source.
-# A login shell or zsh -c may supply a name instead of an executable path.
+# With zsh -c, argv[0] can name an unrelated program. Accept only Zsh names.
 if [[ -z ${_mydots_zsh:-} ]]; then
     for candidate in "$ZSH_ARGZERO" "${commands[zsh]:-}" "${SHELL:-}"; do
-        [[ $candidate == /*/zsh && -x $candidate ]] && { _mydots_zsh=$candidate; break; }
+        [[ $candidate == /* && -f $candidate && -x $candidate ]] || continue
+        [[ ${candidate:t} == (zsh|zsh-static|zsh-$ZSH_VERSION|zsh$ZSH_VERSION) ]] || continue
+        _mydots_zsh=$candidate
+        break
     done
     unset candidate
 fi

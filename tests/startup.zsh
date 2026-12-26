@@ -21,6 +21,17 @@ for exe in /opt/homebrew/bin/brew /usr/local/bin/brew /home/linuxbrew/.linuxbrew
 done
 function apt-get() { return 0; }
 
+(
+    export HOME="$PWD/versioned shell"
+    mkdir "$HOME"
+    ZSH_ARGZERO="$HOME/zsh-$ZSH_VERSION"
+    ln -s "$commands[zsh]" "$ZSH_ARGZERO"
+    source "$REPO/zsh/.zshenv"
+    source "$REPO/zsh/.zshrc" || exit 1
+    [[ $_mydots_zsh == "$ZSH_ARGZERO" ]]
+)
+echo "OK   A versioned Zsh executable takes precedence over PATH"
+
 # A non-system Zsh is available at startup. Local tools then shadow it.
 (
     export HOME="$PWD/checker home" REAL_ZSH="$commands[zsh]"
@@ -35,6 +46,7 @@ SH
     chmod +x "$HOME/prefix/bin/zsh" "$HOME/tools/"*
     print 'path=("$HOME/tools" $path)' > "$HOME/.zshrc.local"
     path=("$HOME/prefix/bin" $path)
+    ZSH_ARGZERO="$commands[git]"  # An unrelated executable supplied by zsh -c.
     source "$REPO/zsh/.zshenv"
     source "$REPO/zsh/.zshrc" || exit 1
     [[ -s $GENERATED_COMPLETIONS_DIR/_kind && $commands[zsh] == "$HOME/tools/zsh" ]]

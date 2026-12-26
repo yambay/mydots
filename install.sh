@@ -23,8 +23,13 @@ preflight
 source "$DOTS_DIR/install/operations.bash"
 
 # Check the old installation before copy_once adds the commented module examples.
-if [[ "$HOME/.zshrc" -ef "$DOTS_DIR/zsh/.zshrc" ]] &&
+state_home=${XDG_STATE_HOME:-"$HOME/.local/state"}
+[[ $state_home == /* ]] || state_home="$HOME/.local/state"
+notice_dir="$state_home/mydots/zsh-modules-notice"
+show_upgrade=false
+if [[ ! -d "$notice_dir" && "$HOME/.zshrc" -ef "$DOTS_DIR/zsh/.zshrc" ]] &&
    { [[ ! -r "$HOME/.zshrc.local" ]] || ! grep -Fq 'modules/' "$HOME/.zshrc.local"; }; then
+    show_upgrade=true
     echo "Upgrade note: Enable Java 25 and Colima in ~/.zshrc.local if needed. Use migrate-completions for old generated scripts."
 fi
 
@@ -39,6 +44,11 @@ install_link "$DOTS_DIR/ghostty" "$CONFIG_HOME/ghostty"
 ensure_dir "$COPILOT_DIR" "$copilot_dir"
 install_link "$DOTS_DIR/copilot/copilot-instructions.md" "$COPILOT_DIR/copilot-instructions.md"
 copy_once "$DOTS_DIR/copilot/settings.json" "$COPILOT_DIR/settings.json"
+
+# Record the notice only after a successful install. Never overwrite a state file.
+if "$show_upgrade" && ! "$dry_run" && ! mkdir -p "$notice_dir"; then
+    echo "Could not save upgrade notice state. The reminder may appear again." >&2
+fi
 
 if ! command -v zsh >/dev/null 2>&1; then
     echo "Note: zsh is not installed (Ubuntu: sudo apt install zsh vim git)."

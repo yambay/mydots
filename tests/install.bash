@@ -61,8 +61,10 @@ echo "OK   Dry run, invalid arguments and preflight before any changes"
     "$installer" --dry-run >preview
     grep -Fq "Would copy: $local_template -> $HOME/.zshrc.local" preview
     [[ $(grep -c 'Upgrade note' preview) == 1 && ! -e "$HOME/.zshrc.local" ]]
+    [[ ! -e "$HOME/.local/state" ]]
     "$installer" >log
     [[ $(grep -c 'Upgrade note' log) == 1 ]]
+    [[ -d "$HOME/.local/state/mydots/zsh-modules-notice" ]]
     cmp "$HOME/.zshrc.local" "$local_template"
     "$installer" >log
     if grep -q 'Upgrade note' log; then exit 1; fi
@@ -238,14 +240,21 @@ cmp "$local_rc" "$local_template"
 "$installer" --dry-run >preview
 if grep -q 'Upgrade note' preview; then exit 1; fi
 echo 'JAVA_VERSION=21' > "$local_rc"
+export XDG_STATE_HOME="$HOME/custom state"
+if PATH="$PWD/faults:$PATH" "$installer" >log 2>&1; then exit 1; fi
+[[ ! -e "$XDG_STATE_HOME" ]]
 "$installer" >log
 [[ $(grep -c 'Upgrade note' log) == 1 ]]
 grep -q 'Upgrade note: .*migrate-completions' log
+[[ -d "$XDG_STATE_HOME/mydots/zsh-modules-notice" ]]
+"$installer" >log
+if grep -q 'Upgrade note' log; then exit 1; fi
 [[ $(<"$local_rc") == 'JAVA_VERSION=21' && ! -L "$local_rc" ]]
+unset XDG_STATE_HOME
 echo 'source "$ZSH_SETTINGS/modules/java.zsh"' >> "$local_rc"
 "$installer" --dry-run >preview
 if grep -q 'Upgrade note' preview; then exit 1; fi
-echo "OK   Upgrade notice only for a local file without module references"
+echo "OK   Only successful installs remember the upgrade notice for legacy local files"
 echo "OK   Zsh local template copied once and edits preserved on reinstall"
 [[ ! -L "$settings" ]]
 cmp "$settings" "$template"
