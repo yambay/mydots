@@ -127,6 +127,18 @@ completion_shell refresh >log 2>&1
 [[ ! -e $cache/.failed-_kind && $(<"$cache/_kind") == *'# good' ]]
 echo "OK   Quiet startup, skipped retries and manual recovery"
 
+(
+    export XDG_CACHE_HOME="$HOME/noclobber cache" MODE=initial
+    setopt noclobber
+    source "$REPO/zsh/completion.zsh" || exit 1
+    [[ -o noclobber && $(<"$GENERATED_COMPLETIONS_DIR/_kind") == *'# initial' ]]
+    MODE=refreshed
+    update-completions >|log 2>&1
+    [[ -o noclobber && $(<"$GENERATED_COMPLETIONS_DIR/_kind") == *'# refreshed' ]]
+    [[ ! -e $GENERATED_COMPLETIONS_DIR/.failed-_kind ]]
+)
+echo "OK   Generation and refresh respect the user's noclobber option"
+
 # With no cache, a personal script still belongs to the user across refreshes.
 (
     export XDG_CONFIG_HOME="$HOME/manual" XDG_CACHE_HOME="$HOME/manual cache"
