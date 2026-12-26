@@ -1,6 +1,25 @@
-# Refactoring checks
+# Tests and benchmarks
 
-Run `./tests/run` for correctness and `python3 tests/benchmark.py` for timing.
+## Run the tests
+
+From the repository root, run the same suite as GitHub Actions on macOS and Ubuntu.
+
+```sh
+./tests/run
+```
+
+The tests require Bash, Zsh, Git and Python 3. The runner also checks shell
+scripts with ShellCheck and runs headless Vim checks when those tools are
+installed. Each suite uses a temporary home directory and a copy of the
+dotfiles. Stub commands simulate missing tools and failures. The runner
+removes the temporary directories on exit.
+
+## Measure Zsh startup
+
+```sh
+python3 tests/benchmark.py
+```
+
 The benchmark launches nine pairs of interactive Zsh processes with an isolated
 home. Each pair starts with a new completion cache and reuses it for the second
 launch. The median includes process creation and exit. It excludes system startup
@@ -41,5 +60,5 @@ comments and blank lines. Function counts include top-level named definitions.
   migration, repeated module loading and recovery from failed refreshes.
 - `startup.zsh` installs through a symlink to a checkout with spaces in its path,
   removes the symlink and loads the installed configuration repeatedly. It also
-  checks that local tools are available before generation and migration helpers
-  load only on request.
+  checks aliases, Git prompt markers, local tool availability before generation
+  and on-demand loading of migration helpers.
