@@ -6,7 +6,7 @@ umask 077
 cd -P "$(dirname "$0")/.."
 root=$PWD
 
-for file in install.sh tests/run tests/install.bash; do bash -n "$file"; done
+for file in install.sh install/*.bash tests/run tests/install.bash; do bash -n "$file"; done
 for file in zsh/.zshenv zsh/.zshrc zsh/.zshrc.local.example zsh/*.zsh zsh/modules/*.zsh tests/*.zsh; do
     zsh -fn -o no_bgnice "$file"
 done
@@ -16,7 +16,7 @@ with open("copilot/settings.json") as f:
 if settings.get("allowedUrls"):
     raise SystemExit("Keep allowed URLs in the local Copilot settings")'
 if command -v shellcheck >/dev/null; then
-    shellcheck --severity=warning install.sh tests/run tests/install.bash
+    shellcheck -ax --severity=warning install.sh tests/run tests/install.bash
 else
     echo "SKIP ShellCheck (not installed)"
 fi
@@ -41,7 +41,7 @@ run_suite() (
     mkdir "$work/$suite"
     cd "$work/$suite"
     mkdir bin home "repo copy"
-    cp -R "$root"/{install.sh,.vimrc,zsh,ghostty,copilot} "repo copy/"
+    cp -R "$root"/{install.sh,install,.vimrc,zsh,ghostty,copilot} "repo copy/"
     # Keep optional generators and user-installed commands out of PATH.
     for cmd in bash basename cat chmod cmp cp dirname git grep head id link ln ls \
                mkdir mkfifo mktemp mv readlink rm rmdir sed touch zsh; do
