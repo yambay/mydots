@@ -36,7 +36,7 @@ done
 # might replace one of those links before it reaches a later destination.
 parents=()
 resolve_parent() {
-    local rest="$1/" part
+    local rest="$1/" part target links=0
     if [[ $rest == /* ]]; then resolved=/; else resolved=$(pwd -P); fi
     while [[ -n $rest ]]; do
         part=${rest%%/*}
@@ -48,7 +48,16 @@ resolve_parent() {
         resolved="${resolved%/}/$part"
         parents+=("$resolved")
         if [[ -L "$resolved" ]]; then
-            resolved=$(CDPATH='' cd -P "$resolved" && pwd -P)
+            # cd -P would skip intermediate links that we may replace later.
+            # Resolve a relative target from the link's containing directory.
+            if (( ++links > 64 )) || [[ ! -d "$resolved" ]]; then
+                echo "Invalid directory link: $resolved" >&2
+                return 1
+            fi
+            target=$(readlink "$resolved")
+            resolved=${resolved%/*}
+            if [[ $target == /* ]]; then resolved=/; fi
+            rest="$target/$rest"
         fi
     done
     parents+=("$resolved")
@@ -78,7 +87,8 @@ contains_source() {
 for entry in "$home_dir"/{.vimrc,.zshenv,.zshrc,.zshrc.local} "$config_dir/ghostty" \
              "$copilot_dir"/{copilot-instructions.md,settings.json}; do
     for parent in "${parents[@]}"; do
-        if [[ "$parent" == "$entry" || "$parent" == "$entry/"* ]]; then
+        if [[ "$parent" == "$entry" || "$parent" == "$entry/"* ||
+              ( ! -L "$entry" && "$parent" -ef "$entry" ) ]]; then
             echo "Destination $entry overlaps installation directory $parent" >&2
             exit 1
         fi
@@ -106,6 +116,12 @@ for dest in "$HOME/.zshrc.local" "$COPILOT_DIR/settings.json"; do
 done
 
 ensure_dir() {
+    # Earlier links may have redirected a later destination since preflight.
+    resolve_parent "$1"
+    if [[ ${resolved%/} != "$2" ]]; then
+        echo "Installation directory changed: $1" >&2
+        return 1
+    fi
     if [[ -d "$1" ]]; then return; fi
     if [[ -e "$1" || -L "$1" ]]; then
         echo "Expected a directory: $1" >&2
@@ -188,10 +204,10 @@ link "$DOTS_DIR/zsh/.zshenv" "$HOME/.zshenv"
 link "$DOTS_DIR/zsh/.zshrc" "$HOME/.zshrc"
 copy_once "$DOTS_DIR/zsh/.zshrc.local.example" "$HOME/.zshrc.local"
 
-ensure_dir "$CONFIG_HOME"
+ensure_dir "$CONFIG_HOME" "$config_dir"
 link "$DOTS_DIR/ghostty" "$CONFIG_HOME/ghostty"
 
-ensure_dir "$COPILOT_DIR"
+ensure_dir "$COPILOT_DIR" "$copilot_dir"
 link "$DOTS_DIR/copilot/copilot-instructions.md" "$COPILOT_DIR/copilot-instructions.md"
 copy_once "$DOTS_DIR/copilot/settings.json" "$COPILOT_DIR/settings.json"
 

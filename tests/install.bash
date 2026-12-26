@@ -116,6 +116,20 @@ COPILOT_HOME="$PWD/home-link/./config path/ghostty" expect_overlap
 mkdir -p "$XDG_CONFIG_HOME" elsewhere
 ln -s "$PWD/elsewhere" "$XDG_CONFIG_HOME/ghostty"
 COPILOT_HOME="$XDG_CONFIG_HOME/ghostty" expect_overlap
+# The terminal directory is harmless now, but the middle link is scheduled
+# for replacement. Exercise absolute and relative hops with a trailing path.
+ln -s "config path/ghostty" "$HOME/hop"
+ln -s "$HOME/hop" "$COPILOT_HOME"
+expect_overlap --dry-run
+expect_overlap
+COPILOT_HOME="$COPILOT_HOME/subdir" expect_overlap
+[[ ! -e "$REPO/ghostty/settings.json" && ! -e "$REPO/ghostty/subdir" && ! -L "$HOME/.vimrc" ]]
+rm "$COPILOT_HOME" "$HOME/hop"
+ln -s cycle "$HOME/cycle"
+if COPILOT_HOME="$HOME/cycle" "$installer" >log 2>&1; then exit 1; fi
+grep -q 'Invalid directory link' log
+[[ ! -L "$HOME/.vimrc" ]]
+rm "$HOME/cycle"
 [[ $(readlink "$XDG_CONFIG_HOME/ghostty") == "$PWD/elsewhere" ]]
 rm "$XDG_CONFIG_HOME/ghostty"
 ln -s "$REPO/ghostty" "$XDG_CONFIG_HOME/ghostty"
@@ -124,6 +138,26 @@ COPILOT_HOME="$PWD/ghostty-link" expect_overlap
 [[ ! -e "$REPO/ghostty/settings.json" && ! -L "$HOME/.vimrc" ]]
 rm "$XDG_CONFIG_HOME/ghostty"
 echo "OK   Overlapping destinations rejected before writes, including indirect paths"
+
+# Simulate a directory getting redirected between preflight and installation.
+(
+    mkdir late late/home late/bin
+    ln -s "$PWD/elsewhere" late/copilot
+    cat > late/bin/ln <<'SH'
+#!/bin/sh
+if [ "$2" = "$REPO/ghostty" ]; then
+    rm "$COPILOT_HOME"
+    "$PWD/bin/ln" -s "$REPO/ghostty" "$COPILOT_HOME"
+fi
+exec "$PWD/bin/ln" "$@"
+SH
+    chmod +x late/bin/ln
+    export HOME="$PWD/late/home" XDG_CONFIG_HOME="$PWD/late/config" COPILOT_HOME="$PWD/late/copilot"
+    if PATH="$PWD/late/bin:$PATH" "$installer" >log 2>&1; then exit 1; fi
+    grep -q 'Installation directory changed' log
+    [[ ! -e "$REPO/ghostty/settings.json" && ! -L "$REPO/ghostty/copilot-instructions.md" ]]
+)
+echo "OK   Directory changes after preflight stop subsequent writes"
 
 # Fail after the old file has been backed up.
 mkdir faults
