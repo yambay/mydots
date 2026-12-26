@@ -40,6 +40,8 @@ Copilot CLI settings stay local. The installer copies `copilot/settings.json` to
 
 If either copy destination is a directory or a special file, even through a symlink, the installer stops before making any changes. The same check runs in `--dry-run` mode.
 
+The installer stages each copy beside its destination and publishes it with a hard link. This requires hard-link support on that filesystem. A file created by another process wins. If publication fails during conversion of a template symlink, the installer restores the link or reports the retained backup path when the destination is occupied.
+
 The installer links `~/.config/ghostty` (or `$XDG_CONFIG_HOME/ghostty`) to this repository’s `ghostty/` directory. Setting `XDG_CONFIG_HOME` to the repository root would make the link point to itself.
 
 On macOS, settings in `~/Library/Application Support/com.mitchellh.ghostty/` can override the [shared configuration](https://ghostty.org/docs/config#file-location).

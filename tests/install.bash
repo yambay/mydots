@@ -222,6 +222,48 @@ ln -s missing "$settings"
 [[ $(readlink "$local_rc") == custom.zsh && $(readlink "$settings") == missing ]]
 echo "OK   Relative and indirect template links converted, unrelated links preserved"
 
+# A second writer wins the last instant before publication. Cover both a
+# fresh destination and an old symlink that the installer has set aside.
+rm "$settings" "$local_rc" faults/cp
+ln -s "$template" "$settings"
+cat > faults/link <<'SH'
+#!/bin/sh
+echo concurrent > "$2"
+exec "$PWD/bin/link" "$@"
+SH
+chmod +x faults/link
+PATH="$PWD/faults:$PATH" "$installer" >log
+[[ $(<"$local_rc") == concurrent && $(<"$settings") == concurrent ]]
+grep -Fq "Exists, not overwritten: $local_rc" log
+grep -Fq "Exists, not overwritten: $settings" log
+! compgen -G "$local_rc.tmp.*" >/dev/null || exit 1
+! compgen -G "$settings.tmp.*" >/dev/null || exit 1
+echo "OK   Atomic publication preserves concurrent creations for both templates"
+
+# A publication failure must restore even a relative template link.
+rm "$settings"
+ln -s "../../repo copy/copilot/settings.json" "$settings"
+printf '#!/bin/sh\nexit 14\n' > faults/link
+if PATH="$PWD/faults:$PATH" "$installer" >log 2>&1; then exit 1; fi
+[[ $(readlink "$settings") == "../../repo copy/copilot/settings.json" && "$settings" -ef "$template" ]]
+! compgen -G "$settings.tmp.*" >/dev/null || exit 1
+rm faults/link
+
+# Simulate a local edit after the link check but before mv takes ownership.
+cat > faults/mv <<'SH'
+#!/bin/sh
+if [ "$1" = "$COPILOT_HOME/settings.json" ]; then
+    rm "$1"
+    echo changed > "$1"
+fi
+exec "$PWD/bin/mv" "$@"
+SH
+chmod +x faults/mv
+if PATH="$PWD/faults:$PATH" "$installer" >log 2>&1; then exit 1; fi
+[[ ! -L "$settings" && $(<"$settings") == changed ]]
+! compgen -G "$settings.tmp.*" >/dev/null || exit 1
+echo "OK   Failed template conversion restores the link or a concurrent edit"
+
 [[ $(readlink "$HOME/.vimrc") == "$REPO/.vimrc" ]]
 for file in .zshenv .zshrc; do
     [[ $(readlink "$HOME/$file") == "$REPO/zsh/$file" ]]

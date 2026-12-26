@@ -135,7 +135,7 @@ ensure_dir() {
 }
 
 # Each operation has its own EXIT trap so it can undo an interrupted replacement.
-link() (
+install_link() (
     local src="$1" dest="$2" backup_dir backup
     if [[ "$(readlink "$dest" 2>/dev/null)" == "$src" ]]; then
         echo "Already linked: $dest"
@@ -175,9 +175,11 @@ link() (
 # Copy templates once, never overwrite local changes.
 # A symlink into this repository from an older install is replaced by a copy.
 copy_once() (
-    local src="$1" dest="$2" tmp
+    local src="$1" dest="$2" tmp previous target=''
     # Compare targets by identity, including relative links and checkout aliases.
-    if [[ ( -e "$dest" || -L "$dest" ) && ! ( -L "$dest" && "$dest" -ef "$src" ) ]]; then
+    if [[ -L "$dest" && "$dest" -ef "$src" ]]; then
+        target=$(readlink "$dest")
+    elif [[ -e "$dest" || -L "$dest" ]]; then
         echo "Exists, not overwritten: $dest"
         return
     fi
@@ -185,13 +187,51 @@ copy_once() (
         echo "Would copy: $src -> $dest"
         return
     fi
-    # Keep the old link intact until a complete local copy is ready.
-    tmp=$(mktemp "$dest.tmp.XXXXXXXX")
-    trap 'rm -f "$tmp"' EXIT
-    cp "$src" "$tmp"
-    mv -f "$tmp" "$dest"
-    trap - EXIT
-    echo "Copied: $src -> $dest"
+    # Stage on the destination filesystem. Never publish a partial copy.
+    umask 077
+    tmp=$(mktemp -d "$dest.tmp.XXXXXXXX")
+    previous="$tmp/previous"
+    cleanup_copy() {
+        rm -f "$tmp/copy" "$tmp/error"
+        if [[ -e "$previous" || -L "$previous" ]]; then
+            if [[ ! -e "$dest" && ! -L "$dest" ]]; then
+                mv -n "$previous" "$dest" || true
+            fi
+            if [[ -e "$previous" || -L "$previous" ]]; then
+                echo "Destination changed. Backup retained at $previous" >&2
+                return
+            fi
+        fi
+        rmdir "$tmp"
+    }
+    trap cleanup_copy EXIT
+    cp "$src" "$tmp/copy"
+
+    if [[ -n "$target" ]]; then
+        # Only retire the original template link. Check the moved entry too
+        # in case another writer replaced it between the check and the move.
+        if [[ ! -L "$dest" || ! "$dest" -ef "$src" ]]; then
+            echo "Destination changed, not overwritten: $dest" >&2
+            return 1
+        fi
+        mv "$dest" "$previous"
+        if [[ ! -L "$previous" || $(readlink "$previous") != "$target" ]]; then
+            echo "Unexpected replacement at $dest" >&2
+            return 1
+        fi
+    fi
+
+    # link(2) creates exactly this name or fails if anything already owns it.
+    # Unlike ln, link never treats a newly created directory as a container.
+    if link "$tmp/copy" "$dest" 2>"$tmp/error"; then
+        echo "Copied: $src -> $dest"
+    elif [[ -f "$dest" ]]; then
+        echo "Exists, not overwritten: $dest"
+    else
+        cat "$tmp/error" >&2
+        return 1
+    fi
+    if [[ -n "$target" ]]; then rm -f "$previous"; fi
 )
 
 if [[ "$HOME/.zshrc" -ef "$DOTS_DIR/zsh/.zshrc" || -e "$HOME/.zshrc.local" || -L "$HOME/.zshrc.local" ]]; then
@@ -199,16 +239,16 @@ if [[ "$HOME/.zshrc" -ef "$DOTS_DIR/zsh/.zshrc" || -e "$HOME/.zshrc.local" || -L
     echo "See $DOTS_DIR/zsh/.zshrc.local.example for the lines to use. Existing local files are not updated."
 fi
 
-link "$DOTS_DIR/.vimrc" "$HOME/.vimrc"
-link "$DOTS_DIR/zsh/.zshenv" "$HOME/.zshenv"
-link "$DOTS_DIR/zsh/.zshrc" "$HOME/.zshrc"
+install_link "$DOTS_DIR/.vimrc" "$HOME/.vimrc"
+install_link "$DOTS_DIR/zsh/.zshenv" "$HOME/.zshenv"
+install_link "$DOTS_DIR/zsh/.zshrc" "$HOME/.zshrc"
 copy_once "$DOTS_DIR/zsh/.zshrc.local.example" "$HOME/.zshrc.local"
 
 ensure_dir "$CONFIG_HOME" "$config_dir"
-link "$DOTS_DIR/ghostty" "$CONFIG_HOME/ghostty"
+install_link "$DOTS_DIR/ghostty" "$CONFIG_HOME/ghostty"
 
 ensure_dir "$COPILOT_DIR" "$copilot_dir"
-link "$DOTS_DIR/copilot/copilot-instructions.md" "$COPILOT_DIR/copilot-instructions.md"
+install_link "$DOTS_DIR/copilot/copilot-instructions.md" "$COPILOT_DIR/copilot-instructions.md"
 copy_once "$DOTS_DIR/copilot/settings.json" "$COPILOT_DIR/settings.json"
 
 if ! command -v zsh >/dev/null 2>&1; then
