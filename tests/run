@@ -26,6 +26,15 @@ work=$(mktemp -d "${TMPDIR:-/tmp}/mydots-tests.XXXXXXXX")
 trap 'rm -rf "$work"' EXIT
 work=$(cd -P "$work" && pwd)
 
+# Hide Zsh from the benchmark without changing the runner's PATH.
+python=$(command -v python3)
+if message=$(PATH="$work" "$python" tests/benchmark.py 2>&1); then
+    echo "Benchmark unexpectedly succeeded without Zsh" >&2
+    exit 1
+fi
+[[ $message == "Cannot run benchmark: zsh was not found in PATH." ]]
+echo "OK   Benchmark reports missing Zsh without a traceback"
+
 # Use only Zsh's own functions. Runner-specific site and vendor directories
 # can trigger an interactive compaudit prompt even when no CLI tools are used.
 zsh_fpath=$(env -i PATH="$PATH" HOME="$work" zsh -fc '
