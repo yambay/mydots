@@ -50,6 +50,9 @@ On macOS, settings in `~/Library/Application Support/com.mitchellh.ghostty/` can
 
 | File | Purpose |
 |------|---------|
+| `install.sh` | Parse options, run preflight and install each dotfile in order |
+| `install/preflight.bash` | Check required files, resolve destination paths and reject collisions |
+| `install/operations.bash` | Create directories, link files, copy templates and restore backups on failure |
 | `ghostty/config.ghostty` | Ghostty terminal settings and split keybindings |
 | `.vimrc` | Vim configuration |
 | `zsh/.zshenv` | XDG base directory variables (all shells) |
@@ -58,7 +61,9 @@ On macOS, settings in `~/Library/Application Support/com.mitchellh.ghostty/` can
 | `zsh/modules/java.zsh` | Select a Homebrew OpenJDK version |
 | `zsh/modules/colima.zsh` | Configure Docker and Testcontainers for Colima |
 | `zsh/aliases.zsh` | Aliases (macOS/Ubuntu specific ones are set per OS) |
-| `zsh/completion.zsh` | Completion settings and generated completions |
+| `zsh/completion.zsh` | Set up completion paths, initialize `compinit`, load overrides and configure keybindings |
+| `zsh/completions/generate.zsh` | List supported completions, generate missing scripts and handle `update-completions` |
+| `zsh/completions/migrate.zsh` | Move selected legacy scripts into the cache, loaded on the first call to `migrate-completions` |
 | `zsh/vcs_info.zsh` | Prompt with Git status (`*` modified, `+` staged, `?` untracked; `vcs-status-toggle` switches the checks off in large repos) |
 | `copilot/copilot-instructions.md` | Personal custom instructions for GitHub Copilot CLI (all repositories) |
 | `copilot/settings.json` | Initial user settings for GitHub Copilot CLI (copied, not linked) |
@@ -138,3 +143,5 @@ Run the same checks as GitHub Actions from the repository root:
 The tests require Bash, Zsh, Git and Python 3. They also run ShellCheck and headless Vim checks when those programs are installed. GitHub Actions runs the suite on Ubuntu and macOS.
 
 Each suite uses a temporary home directory and a copy of the dotfiles. The tests cover installation and rollback, completion migration and refresh, shell startup, aliases and Git prompt markers. Stub commands simulate missing tools and failures. The runner removes the temporary directories on exit.
+
+See [refactoring checks](tests/README.md) for module coverage and instructions for measuring Zsh startup with an empty or populated cache.

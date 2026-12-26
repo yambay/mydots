@@ -7,17 +7,34 @@ launch. The median includes process creation and exit. It excludes system startu
 files, Homebrew initialization and local modules. Timings vary with machine load
 and are diagnostic only.
 
-## Baseline
+## Startup measurements
 
-At `5e00f28`, `install.sh` had 250 lines and six named functions.
-`zsh/completion.zsh` had 249 lines and six named functions.
+The same benchmark ran before the split (`5e00f28`) and after it (`d5ecc29`).
+Both platforms used Zsh 5.9 on arm64.
 
-| Platform (arm64, Zsh 5.9) | Cold (ms) | Warm (ms) |
-| --- | ---: | ---: |
-| macOS | 233.9 | 34.4 |
-| Ubuntu 24.04 container | 157.2 | 9.1 |
+| Platform | Cold before (ms) | Cold after (ms) | Warm before (ms) | Warm after (ms) |
+| --- | ---: | ---: | ---: | ---: |
+| macOS | 233.9 | 216.4 | 34.4 | 30.8 |
+| Ubuntu 24.04 container | 157.2 | 155.8 | 9.1 | 9.0 |
 
-The existing suites cover preflight, rollback, cache refresh, migration and
-interactive startup. The module split also needs checks for missing helpers,
-sourcing without side effects, path resolution through links and spaces,
-repeated initialization, and loading the migration code only on demand.
+## Code organization
+
+Line counts include comments and blank lines. Function counts include top-level
+named definitions. The totals include the entry point and its extracted helpers.
+
+| Entry point | Lines before | Lines after | Total lines after | Functions before | Total functions after |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| `install.sh` | 250 | 47 | 266 | 6 | 7 |
+| `zsh/completion.zsh` | 249 | 113 | 266 | 6 | 8 |
+
+## Regression coverage
+
+- `install.bash` checks that missing modules stop installation before writes,
+  sourcing the helpers twice leaves the home directory empty, and failures
+  preserve user files or report their backup paths.
+- `completion.zsh` checks generator arguments, warm and stale dumps, explicit
+  migration, repeated module loading and recovery from failed refreshes.
+- `startup.zsh` installs through a symlink to a checkout with spaces in its path,
+  removes the symlink and loads the installed configuration repeatedly. It also
+  checks that local tools are available before generation and migration helpers
+  load only on request.
