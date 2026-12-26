@@ -9,8 +9,9 @@ and are diagnostic only.
 
 ## Startup measurements
 
-The same benchmark ran before the split (`5e00f28`) and after it (`d5ecc29`).
-Both platforms used Zsh 5.9 on arm64.
+We ran the same benchmark before and after splitting the code into modules.
+Both platforms used Zsh 5.9 on arm64. The differences are small enough that
+normal variation between runs could explain them.
 
 | Platform | Cold before (ms) | Cold after (ms) | Warm before (ms) | Warm after (ms) |
 | --- | ---: | ---: | ---: | ---: |
