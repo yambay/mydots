@@ -256,7 +256,14 @@ cat > faults/mv <<'SH'
 #!/bin/sh
 if [ "$1" = "$COPILOT_HOME/settings.json" ]; then
     rm "$1"
-    echo changed > "$1"
+    if [ -n "$RACE_ON_RESTORE" ]; then
+        ln -s changed-target "$1"
+    else
+        echo changed > "$1"
+    fi
+elif [ "$1" = -n ] && [ -n "$RACE_ON_RESTORE" ]; then
+    # Occupy the destination after the cleanup trap's check, before mv -n.
+    echo concurrent > "$3"
 fi
 exec "$PWD/bin/mv" "$@"
 SH
@@ -265,6 +272,18 @@ if PATH="$PWD/faults:$PATH" "$installer" >log 2>&1; then exit 1; fi
 [[ ! -L "$settings" && $(<"$settings") == changed ]]
 ! compgen -G "$settings.tmp.*" >/dev/null || exit 1
 echo "OK   Failed template conversion restores the link or a concurrent edit"
+
+# mv -n can succeed without moving anything. Verify both surviving entries
+# and the exact recovery path reported to the user.
+rm "$settings"
+ln -s "$template" "$settings"
+if RACE_ON_RESTORE=1 PATH="$PWD/faults:$PATH" "$installer" >log 2>&1; then exit 1; fi
+grep -Fq "Unexpected replacement at $settings" log
+retained=("$settings".tmp.*/previous)
+[[ ${#retained[@]} == 1 && $(readlink "${retained[0]}") == changed-target ]]
+[[ ! -L "$settings" && $(<"$settings") == concurrent ]]
+grep -Fq "Backup retained at ${retained[0]}" log
+echo "OK   Occupied rollback destination preserves the replacement and reports the backup"
 
 [[ $(readlink "$HOME/.vimrc") == "$REPO/.vimrc" ]]
 for file in .zshenv .zshrc; do
