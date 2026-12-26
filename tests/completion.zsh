@@ -210,6 +210,20 @@ echo "OK   Startup and refresh preserve manual completions with an empty cache"
 )
 echo "OK   Syntax errors on first generation are quiet and recoverable"
 
+# A local zsh wrapper that accepts any input must not validate the cache.
+(
+    mkdir shadow
+    printf '#!/bin/sh\ntouch "$HOME/wrapper-called"\nexit 0\n' > shadow/zsh
+    chmod +x shadow/zsh
+    export PATH="$PWD/shadow:$PATH" XDG_CACHE_HOME="$HOME/checker cache" MODE=good
+    source "$REPO/zsh/completion.zsh" || exit 1
+    [[ -s $GENERATED_COMPLETIONS_DIR/_kind ]]
+    MODE=invalid
+    if update-completions >log 2>&1; then exit 1; fi
+    [[ ! -e $HOME/wrapper-called && $(<"$GENERATED_COMPLETIONS_DIR/_kind") == *'# good' ]]
+)
+echo "OK   The syntax checker ignores a zsh wrapper in PATH"
+
 # Invoke the functions directly so Zsh loads their bodies in this same shell.
 (
     source "$REPO/zsh/completion.zsh" || exit 1

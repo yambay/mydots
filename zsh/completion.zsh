@@ -107,9 +107,10 @@ _gen_completion() {  # usage: _gen_completion <command> <file> <args...>
     TRAPINT() { rm -f "$tmp"; return $((128 + $1)); }
     # Some tools (ng) select the script flavor from $SHELL, which may be bash.
     # mktemp already created this file. Override noclobber only for our own
-    # temporary file and check its syntax before replacing the cache.
+    # temporary file. Use the system search path for the syntax checker
+    # even if local tools have changed PATH since the shell started.
     if SHELL=zsh "$cmd" "$@" >| "$tmp" </dev/null &&
-       [[ -s $tmp ]] && command zsh -fn "$tmp" && mv -f "$tmp" "$file"; then
+       [[ -s $tmp ]] && command -p zsh -fn "$tmp" && mv -f "$tmp" "$file"; then
         _completions_generated=1
         if [[ -e $marker ]]; then rm -f "$marker"; fi
         # compinit updates registrations but keeps previously loaded bodies.
