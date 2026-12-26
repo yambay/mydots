@@ -36,8 +36,9 @@ _migrate_completion() {
             tmp=$(mktemp "$GENERATED_COMPLETIONS_DIR/.$1.$$.XXXXXXXX") || return 1
             cp "$old" "$tmp" && [[ -s $tmp ]] && mv -f "$tmp" "$new" || return 1
         fi
-        # A matching name alone does not identify a generated completion.
-        if [[ -s $new ]]; then
+        # An explicitly selected empty placeholder has no content to preserve.
+        # For a nonempty source, always confirm the copy before removing it.
+        if [[ -s $old ]]; then
             cmp -s "$old" "$new" || return 0
         fi
         rm -f "$old" || return 1
@@ -72,7 +73,7 @@ migrate-completions() {
     done
     rm -f "$ZCOMPDUMP" || return 1
     compinit -d "$ZCOMPDUMP" || return 1
-    _load_generated_ng || return 1
+    _load_completion_overrides || return 1
     return $failed
 }
 
@@ -92,7 +93,8 @@ _gen_completion() {  # usage: _gen_completion <command> <file> <args...>
     if [[ -s $file && -e $marker ]]; then rm -f "$marker"; fi
     (( $+commands[$cmd] )) || return 0
     [[ $_completion_mode != refresh && ( -s $file || -e $marker ) ]] && return 0
-    local -a other=( ${^fpath:#$GENERATED_COMPLETIONS_DIR}/$func(N) )
+    # Empty remnants of failed legacy generators cannot provide completions.
+    local -a other=( ${^fpath:#$GENERATED_COMPLETIONS_DIR}/$func(N-.L+0) )
     (( $#other )) && return 0
 
     # Keep the last working file in place until the replacement is ready.
@@ -142,10 +144,26 @@ _gen_all_completions() {
     return $failed
 }
 
-# Some Angular scripts have a stray quote in the loadautofunc check, breaking
-# the first TAB after ng. Leave personal autoload functions to compinit.
-_load_generated_ng() {
-    local -a scripts=( ${^fpath}/_ng(N) )
+_load_completion_overrides() {
+    # compinit stops at the first filename even if it is empty. Pin the
+    # autoload to the first usable provider without modifying personal files.
+    local empty func
+    local -a scripts
+    for empty in "$COMPLETIONS_DIR"/_(kubectl|rustup|cargo|kind|crc|oc|podman|ng|colima)(N.L0); do
+        func=${empty:t}
+        scripts=( ${^fpath}/$func(N-.L+0) )
+        (( $#scripts )) || continue
+        # A warm dump can already have registered an unresolved autoload.
+        if [[ ${functions[$func]:-} == 'builtin autoload -X'* ]]; then
+            unfunction "$func"
+        fi
+        autoload -Uz "$scripts[1]"
+        compdef "$func" "${func#_}"
+    done
+
+    # Some Angular scripts have a stray quote in the loadautofunc check,
+    # breaking the first TAB after ng. Register those scripts directly.
+    scripts=( ${^fpath}/_ng(N-.L+0) )
     local script=${scripts[1]:-}
     [[ -f $script && -r $script ]] || return 0
     [[ $script == "$COMPLETIONS_DIR/_ng" || $script == "$GENERATED_COMPLETIONS_DIR/_ng" ]] || return 0
@@ -162,7 +180,7 @@ update-completions() {
     _gen_all_completions refresh || failed=1
     rm -f "$ZCOMPDUMP" || return 1
     compinit -d "$ZCOMPDUMP" || return 1
-    _load_generated_ng || return 1
+    _load_completion_overrides || return 1
     return $failed
 }
 
@@ -183,7 +201,7 @@ autoload -Uz compinit
     fi
 }
 
-_load_generated_ng
+_load_completion_overrides
 
 # Autosuggestions (optional plugin: Homebrew, or apt on Ubuntu)
 for plugin in ${HOMEBREW_PREFIX:+$HOMEBREW_PREFIX/share/zsh-autosuggestions/zsh-autosuggestions.zsh} \

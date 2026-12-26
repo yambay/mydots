@@ -27,6 +27,10 @@ completion_shell() {
             start) [[ -s $ZCOMPDUMP ]] ;;
             check-ng) [[ $ng_loaded == yes ]] ;;
             check-personal) [[ $_comps[personalctl] == _kubectl ]] ;;
+            check-empty)
+                [[ $_comps[kind] == _kind ]] || exit 1
+                _kind
+                [[ $kind_version == cached && -f $COMPLETIONS_DIR/_kind ]] ;;
             check-shared) [[ $_comps[sharedkind] == _kind && $_comps[sharedcolima] == _colima ]] ;;
             migrate) shift; migrate-completions "$@" ;;
             refresh) update-completions ;;
@@ -63,6 +67,21 @@ completion_shell check-personal
 [[ ! -e $old/_rustup && ! -e $cache/_rustup && ! -e $old/_kind ]]
 [[ -L $old/_oc && -s $old/_personal && ! -e $old/_ng ]]
 echo "OK   Read-only migration, cache conflicts, empty files, symlinks and Angular"
+
+(
+    export XDG_CONFIG_HOME="$HOME/empty config" XDG_CACHE_HOME="$HOME/empty cache"
+    old=$XDG_CONFIG_HOME/zsh/completions
+    cache=$XDG_CACHE_HOME/zsh/completions
+    mkdir -p "$old" "$cache"
+    : > "$old/_kind"
+    printf '#compdef kind\nkind_version=cached\n' > "$cache/_kind"
+    completion_shell check-empty
+    completion_shell check-empty
+    [[ ! -s $old/_kind ]]
+    completion_shell migrate _kind
+    [[ ! -e $old/_kind && $(<"$cache/_kind") == *'kind_version=cached' ]]
+)
+echo "OK   Empty legacy files leave cached completions usable until explicit migration"
 
 # Simulate a partial copy and check an explicit retry can recover.
 print '#compdef crc' > "$old/_crc"
@@ -138,6 +157,20 @@ echo "OK   Quiet startup, skipped retries and manual recovery"
     [[ ! -e $GENERATED_COMPLETIONS_DIR/.failed-_kind ]]
 )
 echo "OK   Generation and refresh respect the user's noclobber option"
+
+(
+    export XDG_CONFIG_HOME="$HOME/placeholder" XDG_CACHE_HOME="$HOME/placeholder cache"
+    mkdir -p "$XDG_CONFIG_HOME/zsh/completions"
+    : > "$XDG_CONFIG_HOME/zsh/completions/_kind"
+    source "$REPO/zsh/completion.zsh" || exit 1
+    _kind
+    [[ $kind_version == good ]]
+    MODE=changed
+    update-completions >log 2>&1
+    _kind
+    [[ $kind_version == changed && -f $COMPLETIONS_DIR/_kind && ! -s $COMPLETIONS_DIR/_kind ]]
+)
+echo "OK   Empty legacy files allow generation and refresh without removal"
 
 # With no cache, a personal script still belongs to the user across refreshes.
 (

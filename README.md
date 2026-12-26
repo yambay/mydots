@@ -113,7 +113,7 @@ The command accepts one or more of `_kubectl`, `_rustup`, `_cargo`, `_kind`, `_c
 
 If the old completions directory or any of its parents is a symlink, zsh skips migration and keeps using its contents ahead of the cache.
 
-When a nonempty cached file exists, migration removes the old file only if the two are byte-for-byte identical. Different files stay in place and the personal completion takes precedence. If the cache is empty, migration moves nonempty files and discards empty ones. Failed copies, symlinks and unrelated files stay in place.
+Empty legacy files do not block package or cached completions. Only explicit migration removes these placeholders. For nonempty files, migration verifies that the cached copy is byte-for-byte identical before removing the original. If the contents differ, both files stay in place and the personal completion takes precedence. Failed copies, symlinks and unrelated files stay in place.
 
 ## Shell history
 
