@@ -31,14 +31,26 @@ for src in "$template" "$local_template" "$REPO"/zsh/modules/{java,colima}.zsh; 
 done
 echo "OK   Dry run, invalid arguments and preflight before any changes"
 
-# An absent local file will get the current template, including module examples.
-ln -s "$REPO/zsh/.zshrc" "$HOME/.zshrc"
-"$installer" --dry-run > preview
-if grep -q 'Upgrade note' preview; then exit 1; fi
-grep -Fq "Would copy: $local_template -> $local_rc" preview
-[[ ! -e "$local_rc" ]]
-rm "$HOME/.zshrc"
-echo "OK   No upgrade notice when installing the current template"
+# Detect an upgrade before the installer creates the link or the template.
+(
+    export HOME="$PWD/upgrade"
+    unset XDG_CONFIG_HOME COPILOT_HOME
+    mkdir "$HOME"
+    echo 'JAVA_VERSION=21' > "$HOME/.zshrc.local"
+    "$installer" --dry-run >preview
+    if grep -q 'Upgrade note' preview; then exit 1; fi
+    rm "$HOME/.zshrc.local"
+    ln -s "$REPO/zsh/.zshrc" "$HOME/.zshrc"
+    "$installer" --dry-run >preview
+    grep -Fq "Would copy: $local_template -> $HOME/.zshrc.local" preview
+    [[ $(grep -c 'Upgrade note' preview) == 1 && ! -e "$HOME/.zshrc.local" ]]
+    "$installer" >log
+    [[ $(grep -c 'Upgrade note' log) == 1 ]]
+    cmp "$HOME/.zshrc.local" "$local_template"
+    "$installer" >log
+    if grep -q 'Upgrade note' log; then exit 1; fi
+)
+echo "OK   Upgrade notice for a linked .zshrc before the first local template copy"
 
 expect_invalid_copy_target() {
     local target=$1

@@ -225,9 +225,10 @@ copy_once() (
     if [[ -n "$target" ]]; then rm -f "$previous"; fi
 )
 
-# Even the commented examples identify a current installation.
-if [[ -f "$HOME/.zshrc.local" && -r "$HOME/.zshrc.local" ]] && ! grep -Fq 'modules/' "$HOME/.zshrc.local"; then
-    echo "Upgrade note: Java and Colima are opt-in. Use migrate-completions for old generated scripts. See README.md."
+# Check the old installation before copy_once adds the commented module examples.
+if [[ "$HOME/.zshrc" -ef "$DOTS_DIR/zsh/.zshrc" ]] &&
+   { [[ ! -r "$HOME/.zshrc.local" ]] || ! grep -Fq 'modules/' "$HOME/.zshrc.local"; }; then
+    echo "Upgrade note: Enable Java 25 and Colima in ~/.zshrc.local if needed. Use migrate-completions for old generated scripts."
 fi
 
 install_link "$DOTS_DIR/.vimrc" "$HOME/.vimrc"
