@@ -97,7 +97,7 @@ At startup, zsh generates missing completions for installed tools (kubectl, rust
 update-completions
 ```
 
-Startup is silent. Each newly generated script must pass `command -p zsh -fn` before it replaces the cached file. This uses the system search path for Zsh while generators use your local `PATH`. If a generator fails or produces empty or syntactically invalid output, zsh keeps the previous file. If there is no nonempty cached file, zsh writes a marker such as `.failed-_kind` to avoid retrying on every startup.
+Startup is silent. Each newly generated script must pass `zsh -fn` before it replaces the cached file. The shell saves the Zsh path before loading `~/.zshrc.local`, while generators use your local `PATH`. If a generator fails or produces empty or syntactically invalid output, zsh keeps the previous file. If there is no nonempty cached file, zsh writes a marker such as `.failed-_kind` to avoid retrying on every startup.
 
 `update-completions` retries failed generators, shows diagnostics and continues with the other tools. It returns a nonzero status if any generator fails. Each successful update replaces the cached file atomically, clears its failure marker and takes effect on the next Tab press in the current shell.
 

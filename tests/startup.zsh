@@ -17,6 +17,30 @@ for exe in /opt/homebrew/bin/brew /usr/local/bin/brew /home/linuxbrew/.linuxbrew
     functions[$exe]='return 0'
 done
 function apt-get() { return 0; }
+
+# A non-system Zsh is available at startup. Local tools then shadow it.
+(
+    export HOME="$PWD/checker home" REAL_ZSH="$commands[zsh]"
+    mkdir -p "$HOME/prefix/bin" "$HOME/tools"
+    cat > "$HOME/prefix/bin/zsh" <<'SH'
+#!/bin/sh
+echo "$1" >> "$HOME/checks"
+exec "$REAL_ZSH" "$@"
+SH
+    printf '#!/bin/sh\nexit 1\n' > "$HOME/tools/zsh"
+    printf '#!/bin/sh\necho "#compdef kind"\n' > "$HOME/tools/kind"
+    chmod +x "$HOME/prefix/bin/zsh" "$HOME/tools/"*
+    print 'path=("$HOME/tools" $path)' > "$HOME/.zshrc.local"
+    path=("$HOME/prefix/bin" $path)
+    source "$REPO/zsh/.zshenv"
+    source "$REPO/zsh/.zshrc" || exit 1
+    [[ -s $GENERATED_COMPLETIONS_DIR/_kind && $commands[zsh] == "$HOME/tools/zsh" ]]
+    source "$REPO/zsh/.zshrc" || exit 1
+    update-completions
+    [[ $(<"$HOME/checks") == $'-fn\n-fn' ]]
+)
+echo "OK   Startup and refresh use the syntax checker selected before local PATH changes"
+
 mkdir -p "$HOME/.cache"
 print 'echo previous' > "$HOME/.cache/.zsh_history"
 source "$HOME/.zshenv"
