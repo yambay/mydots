@@ -50,7 +50,7 @@ preflight() {
 
     # Check the entire manifest, including files sourced by .zshrc, before any writes.
     sources=(
-        "$DOTS_DIR/install/preflight.bash"
+        "$DOTS_DIR"/install/{preflight,operations}.bash
         "$DOTS_DIR/.vimrc"
         "$DOTS_DIR"/zsh/{.zshenv,.zshrc,.zshrc.local.example,aliases.zsh,completion.zsh,vcs_info.zsh}
         "$DOTS_DIR"/zsh/modules/{java,colima}.zsh
