@@ -31,15 +31,14 @@ for src in "$template" "$local_template" "$REPO"/zsh/modules/{java,colima}.zsh; 
 done
 echo "OK   Dry run, invalid arguments and preflight before any changes"
 
-# An older checkout may have linked .zshrc before local modules existed.
+# An absent local file will get the current template, including module examples.
 ln -s "$REPO/zsh/.zshrc" "$HOME/.zshrc"
 "$installer" --dry-run > preview
-grep -Fq 'Upgrade note: Java 25 and Colima' preview
-grep -Fq 'migrate-completions _kind' preview
+if grep -q 'Upgrade note' preview; then exit 1; fi
 grep -Fq "Would copy: $local_template -> $local_rc" preview
 [[ ! -e "$local_rc" ]]
 rm "$HOME/.zshrc"
-echo "OK   Upgrade notice with a linked .zshrc and no local file"
+echo "OK   No upgrade notice when installing the current template"
 
 expect_invalid_copy_target() {
     local target=$1
@@ -191,12 +190,17 @@ PATH="$PWD/faults:$PATH" "$installer" >log 2>&1 || rc=$?
 ! compgen -G "$settings.tmp.*" >/dev/null || exit 1
 [[ -f "$local_rc" && ! -L "$local_rc" ]]
 cmp "$local_rc" "$local_template"
+"$installer" --dry-run >preview
+if grep -q 'Upgrade note' preview; then exit 1; fi
 echo 'JAVA_VERSION=21' > "$local_rc"
 "$installer" >log
-grep -Fq 'Upgrade note: Java 25 and Colima' log
-grep -Fq 'migrate-completions _kind' log
-grep -Fq "$local_template" log
+[[ $(grep -c 'Upgrade note' log) == 1 ]]
+grep -q 'Upgrade note: .*migrate-completions' log
 [[ $(<"$local_rc") == 'JAVA_VERSION=21' && ! -L "$local_rc" ]]
+echo 'source "$ZSH_SETTINGS/modules/java.zsh"' >> "$local_rc"
+"$installer" --dry-run >preview
+if grep -q 'Upgrade note' preview; then exit 1; fi
+echo "OK   Upgrade notice only for a local file without module references"
 echo "OK   Zsh local template copied once and edits preserved on reinstall"
 [[ ! -L "$settings" ]]
 cmp "$settings" "$template"

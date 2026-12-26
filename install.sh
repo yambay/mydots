@@ -224,10 +224,9 @@ copy_once() (
     if [[ -n "$target" ]]; then rm -f "$previous"; fi
 )
 
-if [[ "$HOME/.zshrc" -ef "$DOTS_DIR/zsh/.zshrc" || -e "$HOME/.zshrc.local" || -L "$HOME/.zshrc.local" ]]; then
-    echo "Upgrade note: Java 25 and Colima are optional. Enable them in $HOME/.zshrc.local."
-    echo "See $DOTS_DIR/zsh/.zshrc.local.example for examples."
-    echo "Old completions override the cache. Run migrate-completions only for generated files (e.g. migrate-completions _kind)."
+# Even the commented examples identify a current installation.
+if [[ -f "$HOME/.zshrc.local" && -r "$HOME/.zshrc.local" ]] && ! grep -Fq 'modules/' "$HOME/.zshrc.local"; then
+    echo "Upgrade note: Java and Colima are opt-in. Use migrate-completions for old generated scripts. See README.md."
 fi
 
 install_link "$DOTS_DIR/.vimrc" "$HOME/.vimrc"
