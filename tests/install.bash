@@ -17,7 +17,7 @@ echo original > "$HOME/.vimrc"
 "$installer" --dry-run > preview
 grep -q 'Would back up' preview
 grep -Fq "Would copy: $local_template -> $local_rc" preview
-if grep -q 'Upgrade note' preview; then exit 1; fi
+if grep -Eq 'Upgrade note|migrate-completions' preview; then exit 1; fi
 [[ ! -e "$local_rc" && ! -L "$local_rc" ]]
 [[ $(<"$HOME/.vimrc") == original && ! -e "$XDG_CONFIG_HOME" && ! -e "$COPILOT_HOME" ]]
 [[ ! -L "$HOME/.zshenv" && ! -L "$HOME/.zshrc" ]]
@@ -35,6 +35,7 @@ echo "OK   Dry run, invalid arguments and preflight before any changes"
 ln -s "$REPO/zsh/.zshrc" "$HOME/.zshrc"
 "$installer" --dry-run > preview
 grep -Fq 'Upgrade note: Java 25 and Colima' preview
+grep -Fq 'migrate-completions _kind' preview
 grep -Fq "Would copy: $local_template -> $local_rc" preview
 [[ ! -e "$local_rc" ]]
 rm "$HOME/.zshrc"
@@ -193,6 +194,7 @@ cmp "$local_rc" "$local_template"
 echo 'JAVA_VERSION=21' > "$local_rc"
 "$installer" >log
 grep -Fq 'Upgrade note: Java 25 and Colima' log
+grep -Fq 'migrate-completions _kind' log
 grep -Fq "$local_template" log
 [[ $(<"$local_rc") == 'JAVA_VERSION=21' && ! -L "$local_rc" ]]
 echo "OK   Zsh local template copied once and edits preserved on reinstall"
