@@ -53,6 +53,7 @@ preflight() {
         "$DOTS_DIR"/install/{preflight,operations}.bash
         "$DOTS_DIR/.vimrc"
         "$DOTS_DIR"/zsh/{.zshenv,.zshrc,.zshrc.local.example,aliases.zsh,completion.zsh,vcs_info.zsh}
+        "$DOTS_DIR/zsh/completions/migrate.zsh"
         "$DOTS_DIR"/zsh/modules/{java,colima}.zsh
         "$DOTS_DIR/ghostty/config.ghostty"
         "$DOTS_DIR"/copilot/{copilot-instructions.md,settings.json}

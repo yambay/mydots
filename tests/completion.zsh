@@ -23,7 +23,13 @@ completion_shell() {
             compaudit >&2
             exit 1
         fi
+        (( ! $+functions[_migrate_completion] )) || exit 1
         case $1 in
+            lazy)
+                migrate-completions _kind || exit 1
+                (( $+functions[_migrate_completion] )) || exit 1
+                _mydots_completion_dir="$HOME/missing"
+                migrate-completions _kind ;;
             start) [[ -s $ZCOMPDUMP ]] ;;
             check-ng) [[ $ng_loaded == yes ]] ;;
             check-personal) [[ $_comps[personalctl] == _kubectl ]] ;;
@@ -38,6 +44,9 @@ completion_shell() {
         esac
     ' test "$@"
 }
+
+XDG_CONFIG_HOME="$HOME/lazy config" XDG_CACHE_HOME="$HOME/lazy cache" completion_shell lazy
+echo "OK   Migration loads only on demand and works on repeated calls"
 
 print '#compdef kind' > "$old/_kind"
 chmod 444 "$old/_kind"

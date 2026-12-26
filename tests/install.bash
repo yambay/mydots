@@ -22,7 +22,8 @@ if grep -Eq 'Upgrade note|migrate-completions' preview; then exit 1; fi
 [[ $(<"$HOME/.vimrc") == original && ! -e "$XDG_CONFIG_HOME" && ! -e "$COPILOT_HOME" ]]
 [[ ! -L "$HOME/.zshenv" && ! -L "$HOME/.zshrc" ]]
 if "$installer" --invalid >log 2>&1; then exit 1; fi
-for src in "$REPO"/install/{preflight,operations}.bash "$template" "$local_template" "$REPO"/zsh/modules/{java,colima}.zsh; do
+for src in "$REPO"/install/{preflight,operations}.bash "$template" "$local_template" \
+           "$REPO"/zsh/modules/{java,colima}.zsh "$REPO/zsh/completions/migrate.zsh"; do
     mv "$src" saved
     if "$installer" >log 2>&1; then exit 1; fi
     grep -Fq "$src" log
