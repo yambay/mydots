@@ -5,12 +5,15 @@ if [[ $HOME != "$PWD/home" || ${REPO:-} != "$PWD/repo copy" ]]; then
     exit 2
 fi
 trap 'print -u2 "Failed at $0:$LINENO"' ZERR
-"$REPO/install.sh" >log
+ln -s "$REPO" "linked checkout"
+"./linked checkout/install.sh" >log
+[[ $(readlink "$HOME/.zshrc") == "$REPO/zsh/.zshrc" ]]
+rm "linked checkout"
 [[ -L $HOME/.zshrc && -L $HOME/.config/ghostty && -f $HOME/.copilot/settings.json ]]
 zsh -c '[[ $XDG_CONFIG_HOME == $HOME/.config && $XDG_CACHE_HOME == $HOME/.cache &&
           $XDG_DATA_HOME == $HOME/.local/share && $XDG_STATE_HOME == $HOME/.local/state &&
           ! -d $XDG_CACHE_HOME && -z $HISTFILE ]]'
-echo "OK   Fresh install and non-interactive XDG defaults"
+echo "OK   Fresh install through a symlinked checkout and non-interactive XDG defaults"
 
 # Avoid system startup files and Homebrew's absolute executable paths.
 for exe in /opt/homebrew/bin/brew /usr/local/bin/brew /home/linuxbrew/.linuxbrew/bin/brew; do
@@ -56,6 +59,11 @@ source "$HOME/.zshrc" || exit 1
 print 'export EDITOR=test-editor' > "$HOME/.zshrc.local"
 source "$HOME/.zshrc" || exit 1
 [[ $EDITOR == test-editor && $#fpath == ${#${(u)fpath}} ]]
+[[ $_mydots_completion_dir == "$REPO/zsh/completions" ]]
+(( $+functions[update-completions] && $+functions[migrate-completions] ))
+(( ! $+functions[_migrate_completions] ))
+migrate-completions _kind
+(( $+functions[_migrate_completions] ))
 echo "OK   Symlink resolution, editor fallback, history, aliases and local overrides"
 
 (

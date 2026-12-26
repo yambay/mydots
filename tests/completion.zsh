@@ -8,6 +8,18 @@ trap 'print -u2 "Failed at $0:$LINENO"' ZERR
 export XDG_CONFIG_HOME="$HOME/config dir" XDG_CACHE_HOME="$HOME/cache dir"
 old=$XDG_CONFIG_HOME/zsh/completions
 cache=$XDG_CACHE_HOME/zsh/completions
+(
+    COMPLETIONS_DIR=$old GENERATED_COMPLETIONS_DIR=$cache ZCOMPDUMP=$XDG_CACHE_HOME/.zcompdump
+    original_fpath=$FPATH
+    for pass in 1 2; do
+        source "$REPO/zsh/completions/generate.zsh"
+        source "$REPO/zsh/completions/migrate.zsh"
+        (( $+functions[update-completions] && $+functions[_migrate_completions] ))
+        [[ $FPATH == "$original_fpath" && ! -e $XDG_CONFIG_HOME && ! -e $XDG_CACHE_HOME ]]
+    done
+)
+echo "OK   Sourcing completion helpers twice leaves fpath and the filesystem alone"
+
 mkdir -p "$old" "$cache" "$HOME/package"
 
 # Each call starts a new shell, including the warm-cache path through compinit.
@@ -44,6 +56,20 @@ completion_shell() {
         esac
     ' test "$@"
 }
+
+# A fresh dump is reused. An old one must be rebuilt even at the same file count.
+(
+    export XDG_CONFIG_HOME="$HOME/dump config" XDG_CACHE_HOME="$HOME/dump cache"
+    dump=$XDG_CACHE_HOME/.zcompdump
+    completion_shell start
+    print '# cache sentinel' >> "$dump"
+    completion_shell start
+    grep -q 'cache sentinel' "$dump"
+    touch -t 200001010000 "$dump"
+    completion_shell start
+    if grep -q 'cache sentinel' "$dump"; then exit 1; fi
+)
+echo "OK   Warm startup reuses the dump and stale startup rebuilds it"
 
 XDG_CONFIG_HOME="$HOME/lazy config" XDG_CACHE_HOME="$HOME/lazy cache" completion_shell lazy
 echo "OK   Migration loads only on demand and works on repeated calls"

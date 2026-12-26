@@ -13,6 +13,22 @@ template="$REPO/copilot/settings.json"
 local_rc="$HOME/.zshrc.local"
 local_template="$REPO/zsh/.zshrc.local.example"
 
+# Sourcing the helpers should neither run preflight nor start installation.
+(
+    shopt -s nullglob dotglob
+    dry_run=false
+    for _ in 1 2; do
+        # shellcheck source=install/preflight.bash
+        source "$REPO/install/preflight.bash"
+        # shellcheck source=install/operations.bash
+        source "$REPO/install/operations.bash"
+        declare -F preflight install_link copy_once >/dev/null
+        entries=("$HOME"/*)
+        (( ${#entries[@]} == 0 ))
+    done
+)
+echo "OK   Installer helpers can be sourced twice without writes"
+
 echo original > "$HOME/.vimrc"
 "$installer" --dry-run > preview
 grep -q 'Would back up' preview
