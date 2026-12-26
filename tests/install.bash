@@ -170,6 +170,22 @@ grep -q 'Restored:' log
 ! compgen -G "$HOME/.vimrc.bak.*" >/dev/null || exit 1
 echo "OK   Failed link restores the original and preserves the exit status"
 
+# A foreign file can appear after restoration and prevent directory cleanup.
+cat > faults/rmdir <<'SH'
+#!/bin/sh
+touch "$1/keep"
+exec "$PWD/bin/rmdir" "$@"
+SH
+chmod +x faults/rmdir
+rc=0
+PATH="$PWD/faults:$PATH" "$installer" >log 2>&1 || rc=$?
+[[ $rc == 19 && $(<"$HOME/.vimrc") == original ]]
+leftovers=("$HOME"/.vimrc.bak.*/keep)
+[[ -f ${leftovers[0]} ]]
+rm faults/rmdir "${leftovers[0]}"
+rmdir "${leftovers[0]%/*}"
+echo "OK   Failed rollback cleanup keeps the original error and unrelated files"
+
 mkdir -p "$XDG_CONFIG_HOME/ghostty" "$COPILOT_HOME"
 echo old > "$XDG_CONFIG_HOME/ghostty/config"
 ln -s missing "$HOME/.zshrc"

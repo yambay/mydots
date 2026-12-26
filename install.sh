@@ -148,7 +148,8 @@ restore_backup() {
         fi
         echo "Restored: $dest" >&2
     fi
-    rmdir "${backup%/*}"
+    # Keep the original status under set -e if the directory is no longer empty.
+    rmdir "${backup%/*}" || true
 }
 
 install_link() (
@@ -194,7 +195,7 @@ copy_once() (
     umask 077
     tmp=$(mktemp -d "$dest.tmp.XXXXXXXX")
     previous="$tmp/previous"
-    trap 'rm -f "$tmp/copy" "$tmp/error"; restore_backup "$previous" "$dest"' EXIT
+    trap 'rm -f "$tmp/copy" "$tmp/error" || true; restore_backup "$previous" "$dest"' EXIT
     cp "$src" "$tmp/copy"
 
     if [[ -n "$target" ]]; then
