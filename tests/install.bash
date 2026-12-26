@@ -91,6 +91,20 @@ installer=nested/ghostty/repo/install.sh XDG_CONFIG_HOME="$PWD/nested" expect_ov
 [[ -f nested/ghostty/repo/install.sh && ! -L "$HOME/.vimrc" ]]
 echo "OK   Source collisions and destinations containing the checkout"
 
+# Exercise real filesystem semantics without folding distinct names on Linux.
+if [[ "$PWD/REPO COPY" -ef "$REPO" ]]; then
+    XDG_CONFIG_HOME="$PWD/REPO COPY" expect_overlap --dry-run
+    XDG_CONFIG_HOME="$PWD/REPO COPY" expect_overlap
+    installer=nested/ghostty/repo/install.sh XDG_CONFIG_HOME="$PWD/NESTED" expect_overlap
+    [[ -f "$REPO/ghostty/config.ghostty" && ! -L "$REPO/ghostty" ]]
+    [[ -f nested/ghostty/repo/install.sh && ! -L "$HOME/.vimrc" ]]
+    echo "OK   Source directories protected on case-insensitive filesystems"
+else
+    XDG_CONFIG_HOME="$PWD/REPO COPY" "$installer" --dry-run >preview
+    grep -Fq "Would link: $PWD/REPO COPY/ghostty" preview
+    echo "OK   Distinct spellings accepted on case-sensitive filesystems"
+fi
+
 # No installation step may replace a directory needed by another step.
 COPILOT_HOME="$XDG_CONFIG_HOME/ghostty" expect_overlap --dry-run
 COPILOT_HOME="$XDG_CONFIG_HOME/ghostty/subdir" expect_overlap

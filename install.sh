@@ -61,6 +61,19 @@ config_dir=${resolved%/}
 resolve_parent "$COPILOT_DIR"
 copilot_dir=${resolved%/}
 
+# A case-insensitive filesystem may resolve different spellings to the
+# same directory. Check every existing ancestor before backing up a tree.
+contains_source() {
+    local entry=$1 ancestor=$2
+    [[ ! -L "$entry" && -e "$entry" ]] || return 1
+    while [[ -n "$ancestor" ]]; do
+        [[ "$entry" -ef "$ancestor" ]] && return 0
+        [[ -d "$entry" ]] || return 1
+        ancestor=${ancestor%/*}
+    done
+    return 1
+}
+
 # Keep the final entries intact: an installed link may point at its source.
 for entry in "$home_dir"/{.vimrc,.zshenv,.zshrc,.zshrc.local} "$config_dir/ghostty" \
              "$copilot_dir"/{copilot-instructions.md,settings.json}; do
@@ -76,7 +89,7 @@ for entry in "$home_dir"/{.vimrc,.zshenv,.zshrc,.zshrc.local} "$config_dir/ghost
         exit 1
     fi
     for src in "${sources[@]}"; do
-        if [[ "$src" == "$entry" || "$src" == "$entry/"* || ( ! -L "$entry" && "$entry" -ef "$src" ) ]]; then
+        if [[ "$src" == "$entry" || "$src" == "$entry/"* ]] || contains_source "$entry" "$src"; then
             echo "Destination $entry overlaps source $src" >&2
             exit 1
         fi
