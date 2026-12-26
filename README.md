@@ -99,13 +99,21 @@ Startup is silent. Each newly generated script must pass `zsh -fn` before it rep
 
 `update-completions` retries failed generators, shows diagnostics and continues with the other tools. It returns a nonzero status if any generator fails. Each successful update replaces the cached file atomically, clears its failure marker and takes effect on the next Tab press in the current shell.
 
-### Automatic migration
+### Migrating old generated completions
 
-On startup, zsh moves the regular files `_kubectl`, `_rustup`, `_cargo`, `_kind`, `_crc`, `_oc`, `_podman`, `_ng` and `_colima` from `$XDG_CONFIG_HOME/zsh/completions` (default `~/.config/zsh/completions`) into the cache, even if the tools are no longer installed.
+Personal completions in `$XDG_CONFIG_HOME/zsh/completions` (default `~/.config/zsh/completions`) take priority over the cache. Startup and `update-completions` leave this directory untouched.
+
+If an older installation generated scripts here, select only the files you want to move into the cache. Future refreshes can replace the migrated copies. Keep handwritten files in the personal directory.
+
+```zsh
+migrate-completions _kind _kubectl
+```
+
+The command accepts one or more of `_kubectl`, `_rustup`, `_cargo`, `_kind`, `_crc`, `_oc`, `_podman`, `_ng` and `_colima`.
 
 If the old completions directory or any of its parents is a symlink, zsh skips migration and keeps using its contents ahead of the cache.
 
-When a nonempty cached file exists, zsh removes the old file only if the two are byte-for-byte identical. Different files stay in place and the personal completion takes precedence. If the cache is empty, zsh migrates nonempty files and discards empty ones. Failed copies, symlinks and unrelated files stay in place. The old directory is removed only when empty.
+When a nonempty cached file exists, migration removes the old file only if the two are byte-for-byte identical. Different files stay in place and the personal completion takes precedence. If the cache is empty, migration moves nonempty files and discards empty ones. Failed copies, symlinks and unrelated files stay in place.
 
 ## Shell history
 

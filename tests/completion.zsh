@@ -28,11 +28,11 @@ completion_shell() {
             check-ng) [[ $ng_loaded == yes ]] ;;
             check-personal) [[ $_comps[personalctl] == _kubectl ]] ;;
             check-shared) [[ $_comps[sharedkind] == _kind && $_comps[sharedcolima] == _colima ]] ;;
-            migrate) [[ -s $GENERATED_COMPLETIONS_DIR/_crc && ! -e $COMPLETIONS_DIR/_crc ]] ;;
+            migrate) shift; migrate-completions "$@" ;;
             refresh) update-completions ;;
             *) exit 2 ;;
         esac
-    ' test "$1"
+    ' test "$@"
 }
 
 print '#compdef kind' > "$old/_kind"
@@ -52,6 +52,10 @@ cat > "$old/_ng" <<'NG'
 ng_loaded=yes
 NG
 completion_shell check-ng
+[[ -s $old/_kind && ! -s $cache/_kind && -e $old/_rustup ]]
+if completion_shell migrate _kind ../_personal >log 2>&1; then exit 1; fi
+[[ -s $old/_kind && ! -s $cache/_kind ]]
+completion_shell migrate _kind _kubectl _podman _rustup _oc _ng
 [[ $(<"$cache/_kind") == '#compdef kind' && ! -e $cache/.failed-_kind ]]
 completion_shell check-personal
 [[ $(<"$cache/_kubectl") == '#compdef newer' && $(<"$old/_kubectl") == '#compdef personalctl' ]]
@@ -60,12 +64,12 @@ completion_shell check-personal
 [[ -L $old/_oc && -s $old/_personal && ! -e $old/_ng ]]
 echo "OK   Read-only migration, cache conflicts, empty files, symlinks and Angular"
 
-# Simulate a partial copy and check the next startup can retry.
+# Simulate a partial copy and check an explicit retry can recover.
 print '#compdef crc' > "$old/_crc"
 mkdir faults
 printf '#!/bin/sh\necho partial > "$2"\nexit 12\n' > faults/cp
 chmod +x faults/cp
-PATH="$PWD/faults:$PATH" completion_shell start
+if PATH="$PWD/faults:$PATH" completion_shell migrate _crc; then exit 1; fi
 [[ -s $old/_crc && ! -e $cache/_crc ]]
 
 # Two fresh shells retry the same file. Both must see it, only one should copy it.
@@ -75,9 +79,9 @@ echo "$1" >> "$HOME/copies"
 exec "$PWD/bin/cp" "$@"
 SH
 unsetopt bgnice
-PATH="$PWD/faults:$PATH" completion_shell migrate &
+PATH="$PWD/faults:$PATH" completion_shell migrate _crc &
 first=$!
-PATH="$PWD/faults:$PATH" completion_shell migrate &
+PATH="$PWD/faults:$PATH" completion_shell migrate _crc &
 second=$!
 wait "$first"
 wait "$second"
@@ -122,6 +126,20 @@ export MODE=good
 completion_shell refresh >log 2>&1
 [[ ! -e $cache/.failed-_kind && $(<"$cache/_kind") == *'# good' ]]
 echo "OK   Quiet startup, skipped retries and manual recovery"
+
+# With no cache, a personal script still belongs to the user across refreshes.
+(
+    export XDG_CONFIG_HOME="$HOME/manual" XDG_CACHE_HOME="$HOME/manual cache"
+    old=$XDG_CONFIG_HOME/zsh/completions
+    mkdir -p "$old"
+    printf '#compdef kind\nkind_version=handwritten\n' > "$old/_kind"
+    source "$REPO/zsh/completion.zsh" || exit 1
+    update-completions
+    _kind
+    [[ $kind_version == handwritten && -s $old/_kind && ! -e $GENERATED_COMPLETIONS_DIR/_kind ]]
+    [[ ! -e $GENERATED_COMPLETIONS_DIR/.migrate.lock ]]
+)
+echo "OK   Startup and refresh preserve manual completions with an empty cache"
 
 (
     export MODE=invalid XDG_CACHE_HOME="$HOME/invalid cache"
@@ -188,6 +206,7 @@ echo "OK   Atomic refresh, failure status and other tools"
     print '#compdef sharedcolima' > "$shared/_colima"
     print '#compdef cachedkind' > "$cache/_kind"
     completion_shell check-shared
+    completion_shell migrate _kind _colima
     completion_shell refresh
     [[ -L $XDG_CONFIG_HOME/zsh/completions ]]
     [[ $(<"$shared/_kind") == '#compdef sharedkind' && $(<"$shared/_colima") == '#compdef sharedcolima' ]]
@@ -203,6 +222,7 @@ echo "OK   Symlinked completion directory stays intact and takes priority over t
     print '#compdef sharedkind' > "$shared/_kind"
     print '#compdef sharedcolima' > "$shared/_colima"
     completion_shell check-shared
+    completion_shell migrate _kind _colima
     completion_shell refresh
     [[ -s $shared/_kind && -s $shared/_colima ]]
     [[ ! -e $XDG_CACHE_HOME/zsh/completions/_kind ]]

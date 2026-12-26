@@ -3,7 +3,7 @@
 COMPLETIONS_DIR="${XDG_CONFIG_HOME:-$HOME/.config}/zsh/completions"
 GENERATED_COMPLETIONS_DIR="${XDG_CACHE_HOME:-$HOME/.cache}/zsh/completions"
 ZCOMPDUMP="${XDG_CACHE_HOME:-$HOME/.cache}/.zcompdump"
-# Personal files and failed migrations take precedence over the cache.
+# Only explicit migration may change files in the personal directory.
 fpath=($fpath "$GENERATED_COMPLETIONS_DIR")
 if [[ -d $COMPLETIONS_DIR ]]; then fpath=("$COMPLETIONS_DIR" $fpath); fi
 
@@ -41,18 +41,45 @@ _migrate_completion() {
             cmp -s "$old" "$new" || return 0
         fi
         rm -f "$old" || return 1
-        _completions_generated=1
+        rm -f "$GENERATED_COMPLETIONS_DIR/.failed-$1" || return 1
     } always {
         if [[ -n $tmp && -e $tmp ]]; then rm -f "$tmp"; fi
         zsystem flock -u "$fd"
     }
 }
 
+# A handwritten completion can have the same name as an old generated one.
+# Validate the entire selection before moving any of the requested files.
+migrate-completions() {
+    local func failed=0
+    if (( ! $# )); then
+        print -u2 'Usage: migrate-completions _kind [_kubectl ...]'
+        return 2
+    fi
+    for func in "$@"; do
+        case $func in
+            _kubectl|_rustup|_cargo|_kind|_crc|_oc|_podman|_ng|_colima) ;;
+            *) print -u2 -- "Unknown completion: $func"; return 2 ;;
+        esac
+    done
+    mkdir -p "$GENERATED_COMPLETIONS_DIR" || return 1
+    if [[ $GENERATED_COMPLETIONS_DIR -ef $COMPLETIONS_DIR ]]; then
+        print -u2 "Cannot migrate completions into the same directory"
+        return 1
+    fi
+    for func in "$@"; do
+        _migrate_completion "$func" || failed=1
+    done
+    rm -f "$ZCOMPDUMP" || return 1
+    compinit -d "$ZCOMPDUMP" || return 1
+    _load_generated_ng || return 1
+    return $failed
+}
+
 # Generate completion files only if missing. Regenerate all with: update-completions
 _gen_completion() {  # usage: _gen_completion <command> <file> <args...>
     local cmd=$1 func=$2 file="$GENERATED_COMPLETIONS_DIR/$2" tmp
     local marker="$GENERATED_COMPLETIONS_DIR/.failed-$2"
-    _migrate_completion "$2" || return 1
     shift 2
     # Reap interrupted writes without unlinking another shell's active file.
     for tmp in "$GENERATED_COMPLETIONS_DIR/.$func".<1->.????????(N.); do
@@ -111,10 +138,6 @@ _gen_all_completions() {
     _gen_completion podman  _podman  completion zsh          || failed=1
     _gen_completion ng      _ng      completion script       || failed=1
     _gen_completion colima  _colima  completion zsh          || failed=1
-    if [[ -d $COMPLETIONS_DIR && $COMPLETIONS_DIR:a == "$COMPLETIONS_DIR:A" ]]; then
-        rmdir "$COMPLETIONS_DIR" 2>/dev/null || true
-    fi
-    if [[ ! -d $COMPLETIONS_DIR ]]; then fpath=(${fpath:#$COMPLETIONS_DIR}); fi
     return $failed
 }
 
@@ -131,6 +154,10 @@ _load_generated_ng() {
 
 update-completions() {
     local _completions_generated=0 failed=0
+    # The user may have added completions since this shell started.
+    if [[ -d $COMPLETIONS_DIR ]] && (( ! ${fpath[(Ie)$COMPLETIONS_DIR]} )); then
+        fpath=("$COMPLETIONS_DIR" $fpath)
+    fi
     _gen_all_completions refresh || failed=1
     rm -f "$ZCOMPDUMP" || return 1
     compinit -d "$ZCOMPDUMP" || return 1
