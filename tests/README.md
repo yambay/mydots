@@ -20,13 +20,17 @@ normal variation between runs could explain them.
 
 ## Code organization
 
-Line counts include comments and blank lines. Function counts include top-level
-named definitions. The totals include the entry point and its extracted helpers.
+The split made both entry points shorter. Including the extracted helpers,
+the installer grew from 250 to 266 lines and completion handling grew from
+249 to 266 lines.
 
-| Entry point | Lines before | Lines after | Total lines after | Functions before | Total functions after |
-| --- | ---: | ---: | ---: | ---: | ---: |
-| `install.sh` | 250 | 47 | 266 | 6 | 7 |
-| `zsh/completion.zsh` | 249 | 113 | 266 | 6 | 8 |
+| Entry point | Entry point lines | Total lines | Total named functions |
+| --- | ---: | ---: | ---: |
+| `install.sh` | 250 → 47 | 250 → 266 | 6 → 7 |
+| `zsh/completion.zsh` | 249 → 113 | 249 → 266 | 6 → 8 |
+
+Counts compare the code immediately before and after the split. Lines include
+comments and blank lines. Function counts include top-level named definitions.
 
 ## Regression coverage
 
